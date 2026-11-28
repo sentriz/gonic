@@ -1,12 +1,12 @@
 {{ define "block" }}
-    <div class="border-b-2 border-r-2 border-gray-300/80 bg-gray-50 p-4">
+    <div class="border-b-2 border-r-2 border-gray-300/80 bg-gray-50 dark:border-gray-700 dark:bg-gray-800 p-4">
         <div class="inline-flex items-center gap-x-3">
             <span class="text-gray-500/80 w-4">{{ component "icon" .Props.Icon }}{{ end }}</span>
-            <span class="text-gray-900 font-bold">{{ .Props.Name }}</span>
+            <span class="text-gray-900 dark:text-gray-100 font-bold">{{ .Props.Name }}</span>
         </div>
         <hr class="bg-gray-900/30 my-1" />
         {{ if .Props.Desc }}
-            <div class="font-medium text-gray-500 max-w-[700px]">{{ .Props.Desc }}</div>
+            <div class="font-medium text-gray-500 dark:text-gray-400 max-w-[700px]">{{ .Props.Desc }}</div>
         {{ end }}
         <div class="mt-3 max-w-[700px] ml-auto space-y-2 text-right">
             {{ slot }}
@@ -57,17 +57,26 @@
               url("{{ path "/admin/static/inconsolata-v31-latin-600.woff" }}") format("woff");
           }
         </style>
+        <script>
+            (() => {
+                const theme = localStorage.getItem("theme") || "system";
+                const dark = theme === "dark" ||
+                    (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+                document.documentElement.classList.toggle("dark", dark);
+            })();
+        </script>
         <link rel="stylesheet" href="{{ path "/admin/static/style.css" | noCache }}">
         <link rel="shortcut icon" href="{{ path "/admin/static/favicon.ico" }}" type="image/x-icon">
         <link rel="icon" href="{{ path "/admin/static/favicon.ico" }}" type="image/x-icon">
         <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
         <script src="{{ path "/admin/static/main.js" }}" defer></script>
     </head>
-    <body class="font-mono leading-4 text-base text-gray-800">
+    <body class="font-mono leading-4 text-base bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-200">
         <div class="container mx-auto min-w-min space-y-5 p-5">
             <div class="border-b-2 border-gray-300">
                 <a href="{{ path "/admin/home" }}">
-                    <img class="mx-auto w-[400px]" src="{{ path "/admin/static/gonic.png" }}">
+                    <img class="mx-auto w-[400px] dark:hidden" src="{{ path "/admin/static/gonic.png }}">
+                    <img class="mx-auto w-[400px] hidden dark:block" src="{{ path "/admin/static/gonic-dark.png }}">
                 </a>
             </div>
             {{ range $flash := .Flashes }}
@@ -80,6 +89,14 @@
             {{ end }}
             {{ slot }}
             <div class="px-5 text-right whitespace-nowrap">
+                <span class="mr-2 text-gray-500">
+                    <button type="button" data-theme="light">Light</button>
+                    /
+                    <button type="button" data-theme="dark">Dark</button>
+                    /
+                    <button type="button" data-theme="system">System</button>
+                </span>
+                <span class="text-gray-500">&#124;</span>
                 <span class="text-gray-500">v{{ .Version }}</span>
                 senan kelly, 2020
                 <span class="text-gray-500">&#124;</span>
