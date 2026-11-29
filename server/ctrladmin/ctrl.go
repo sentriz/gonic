@@ -17,7 +17,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Masterminds/sprig"
 	"github.com/dustin/go-humanize"
 	"github.com/gorilla/sessions"
 	"github.com/philippta/go-template/html/template"
@@ -207,7 +206,6 @@ type (
 func respHandler(templateFS embed.FS, resolvePath func(string) string) func(next handlerAdmin) http.Handler {
 	tmpl := template.Must(template.
 		New("layout").
-		Funcs(template.FuncMap(sprig.FuncMap())).
 		Funcs(funcMap()).
 		Funcs(template.FuncMap{"path": resolvePath}).
 		ParseFS(templateFS, "*.tmpl", "**/*.tmpl"),

@@ -171,7 +171,7 @@
     {{ else }}
         <p class="text-gray-500 col-span-full">current status <span class="font-bold text-red-400">unlinked</span></p>
         <form class="contents" action="{{ path "/admin/link_listenbrainz_do" }}" method="post">
-        <input type="text" name="url" placeholder="server addr" value="{{ default .DefaultListenBrainzURL .User.ListenBrainzURL }}">
+        <input type="text" name="url" placeholder="server addr" value="{{ or .User.ListenBrainzURL .DefaultListenBrainzURL }}">
         <input type="text" name="token" placeholder="api key" value="{{ .User.ListenBrainzToken }}">
         <input type="submit" value="update">
         </form>
@@ -191,7 +191,7 @@
             <form class="contents" action="{{ printf "/admin/update_podcast_do?id=%d" $pref.ID | path }}" method="post">
                 <select class="auto-submit" name="setting">
                     <option value="latest" {{ if eq $pref.AutoDownload "latest" }}selected="selected"{{ end }}>download latest</option>
-                    <option value="none"   {{ if eq (default "none" $pref.AutoDownload) "none" }}selected="selected"{{ end }}>no auto download</option>
+                    <option value="none"   {{ if ne $pref.AutoDownload "latest" }}selected="selected"{{ end }}>no auto download</option>
                 </select>
             </form>
             <form class="hidden md:contents" action="{{ printf "/admin/download_podcast_do?id=%d" $pref.ID | path }}" method="post">
