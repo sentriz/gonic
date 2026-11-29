@@ -14,12 +14,12 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/disintegration/imaging"
 	"github.com/djherbis/times"
 	"github.com/jinzhu/gorm"
 
 	"go.senan.xyz/gonic/db"
 	"go.senan.xyz/gonic/fileutil"
+	"go.senan.xyz/gonic/imageutil"
 	"go.senan.xyz/gonic/infocache/artistinfocache"
 	"go.senan.xyz/gonic/playlist"
 	"go.senan.xyz/gonic/server/ctrlsubsonic/params"
@@ -137,9 +137,9 @@ func (c *Controller) ServeGetCoverArt(w http.ResponseWriter, r *http.Request) *s
 		}
 	}
 
-	resized := imaging.Fit(img, minSize, minSize, imaging.Lanczos)
+	resized := imageutil.Fit(img, minSize, minSize)
 
-	if err := imaging.Save(resized, cachePath); err != nil {
+	if err := imageutil.Save(cachePath, resized, format); err != nil {
 		return spec.NewError(0, "saving cover %q: %v", id, err)
 	}
 

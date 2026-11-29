@@ -15,10 +15,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/disintegration/imaging"
-
 	"go.senan.xyz/gonic/db"
 	"go.senan.xyz/gonic/handlerutil"
+	"go.senan.xyz/gonic/imageutil"
 	"go.senan.xyz/gonic/listenbrainz"
 	"go.senan.xyz/gonic/scanner"
 	"go.senan.xyz/gonic/transcode"
@@ -722,7 +721,7 @@ func getAvatarFile(r *http.Request) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("decode image: %w", err)
 	}
-	resized := imaging.Resize(i, 64, 64, imaging.Lanczos)
+	resized := imageutil.Resize(i, 64, 64)
 	var buff bytes.Buffer
 	if err := jpeg.Encode(&buff, resized, nil); err != nil {
 		return nil, err
