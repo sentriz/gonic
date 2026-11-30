@@ -524,6 +524,16 @@ func (s *Scanner) populateTrackAndArtists(tx *db.DB, st *State, first bool, albu
 
 	if track == nil {
 		track = &db.Track{}
+	} else {
+		if err := tx.Where("track_id=?", track.ID).Delete(db.TrackGenre{}).Error; err != nil {
+			return fmt.Errorf("delete old track genre records: %w", err)
+		}
+		if err := tx.Where("track_id=?", track.ID).Delete(db.TrackISRC{}).Error; err != nil {
+			return fmt.Errorf("delete old track ISRCs records: %w", err)
+		}
+		if err := tx.Where("track_id=?", track.ID).Delete(db.TrackCredit{}).Error; err != nil {
+			return fmt.Errorf("delete track credits: %w", err)
+		}
 	}
 
 	if err := populateTrack(tx, s.scanEmbeddedCover, album, track, trprops, trags, basename, int(stat.Size()), createTime); err != nil {
@@ -536,10 +546,6 @@ func (s *Scanner) populateTrackAndArtists(tx *db.DB, st *State, first bool, albu
 	isrcs := tags.ReadValues(trags, tags.ISRC, s.multiValueSettings[tags.ISRC])
 	if err := populateTrackISRCs(tx, track, isrcs); err != nil {
 		return fmt.Errorf("populate track ISRCs: %w", err)
-	}
-
-	if err := tx.Where("track_id=?", track.ID).Delete(db.TrackCredit{}).Error; err != nil {
-		return fmt.Errorf("delete track credits: %w", err)
 	}
 
 	var trackArtists []artistRef
@@ -760,9 +766,6 @@ func populateGenres(tx *db.DB, names []string) ([]int, error) {
 }
 
 func populateTrackGenres(tx *db.DB, track *db.Track, directIDs, inheritedIDs []int) error {
-	if err := tx.Where("track_id=?", track.ID).Delete(db.TrackGenre{}).Error; err != nil {
-		return fmt.Errorf("delete old track genre records: %w", err)
-	}
 	rows := genreRows(directIDs, inheritedIDs)
 	if err := tx.InsertBulkLeftManyRows("track_genres", []string{"track_id", "genre_id", "inherited"}, track.ID, rows); err != nil {
 		return fmt.Errorf("insert track genres: %w", err)
@@ -771,10 +774,6 @@ func populateTrackGenres(tx *db.DB, track *db.Track, directIDs, inheritedIDs []i
 }
 
 func populateTrackISRCs(tx *db.DB, track *db.Track, isrcs []string) error {
-	if err := tx.Where("track_id=?", track.ID).Delete(db.TrackISRC{}).Error; err != nil {
-		return fmt.Errorf("delete old track ISRCs records: %w", err)
-	}
-
 	var col [][]any
 	for _, isrc := range isrcs {
 		if isrc == "" {

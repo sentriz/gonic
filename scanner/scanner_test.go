@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -46,6 +47,30 @@ func TestTableCounts(t *testing.T) {
 	var artists int
 	assert.NoError(t, m.DB().Model(&db.Artist{}).Count(&artists).Error) // not all artists
 	assert.Equal(t, artists, 3)                                         // not all artists
+}
+
+func TestTrackMetadataDeletesOnlyForExistingTracks(t *testing.T) {
+	t.Parallel()
+	m := mockfs.New(t)
+	m.AddItems()
+
+	var queries strings.Builder
+	m.DB().SetLogger(log.New(&queries, "", 0))
+	m.DB().LogMode(true)
+
+	m.ScanAndClean()
+	for _, table := range []string{"track_genres", "track_isrcs", "track_credits"} {
+		assert.Zero(t, strings.Count(queries.String(), `DELETE FROM "`+table+`"`), table)
+	}
+
+	require.NoError(t, m.DB().Model(&db.Track{}).UpdateColumn("updated_at", time.Unix(1, 0)).Error)
+	m.SetTrack("new/track.flac", func(info *mockfs.TagInfo) {})
+	queries.Reset()
+
+	m.ScanAndClean()
+	for _, table := range []string{"track_genres", "track_isrcs", "track_credits"} {
+		assert.Equal(t, m.NumTracks()-1, strings.Count(queries.String(), `DELETE FROM "`+table+`"`), table)
+	}
 }
 
 func TestWithExcludePattern(t *testing.T) {
