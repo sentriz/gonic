@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"image"
 	"image/jpeg"
 	"io"
 	"log"
@@ -17,7 +16,6 @@ import (
 
 	"github.com/djherbis/times"
 	"github.com/jinzhu/gorm"
-	"golang.org/x/image/draw"
 
 	"go.senan.xyz/gonic/db"
 	"go.senan.xyz/gonic/fileutil"
@@ -121,12 +119,7 @@ func (c *Controller) ServeGetCoverArt(w http.ResponseWriter, r *http.Request) *s
 		}
 	}
 
-	bounds := img.Bounds()
-	longest := max(bounds.Dx(), bounds.Dy())
-	width := max(1, bounds.Dx()*minSize/longest)
-	height := max(1, bounds.Dy()*minSize/longest)
-	resized := image.NewNRGBA(image.Rect(0, 0, width, height))
-	draw.CatmullRom.Scale(resized, resized.Bounds(), img, bounds, draw.Src, nil)
+	resized := imageutil.Fit(img, minSize)
 
 	file, err := os.Create(cachePath) //nolint:gosec // cachePath is contained to the cover cache dir via fileutil.SafeJoin
 	if err != nil {

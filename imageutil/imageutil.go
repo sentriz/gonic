@@ -10,6 +10,7 @@ import (
 	"io"
 
 	_ "golang.org/x/image/bmp"
+	"golang.org/x/image/draw"
 	_ "golang.org/x/image/tiff"
 )
 
@@ -27,4 +28,18 @@ func DecodeLimit(r io.Reader, maxPixels int) (image.Image, error) {
 		return nil, fmt.Errorf("decode image: %w", err)
 	}
 	return img, nil
+}
+
+func Fit(img image.Image, size int) image.Image {
+	bounds := img.Bounds()
+	longest := max(bounds.Dx(), bounds.Dy())
+	width := max(1, bounds.Dx()*size/longest)
+	height := max(1, bounds.Dy()*size/longest)
+	return Resize(img, width, height)
+}
+
+func Resize(img image.Image, width, height int) image.Image {
+	resized := image.NewNRGBA(image.Rect(0, 0, width, height))
+	draw.CatmullRom.Scale(resized, resized.Bounds(), img, img.Bounds(), draw.Src, nil)
+	return resized
 }

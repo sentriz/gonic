@@ -4,7 +4,6 @@ package ctrladmin
 import (
 	"bytes"
 	"fmt"
-	"image"
 	"image/jpeg"
 	"log"
 	"net/http"
@@ -13,8 +12,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"golang.org/x/image/draw"
 
 	"go.senan.xyz/gonic/db"
 	"go.senan.xyz/gonic/handlerutil"
@@ -712,8 +709,7 @@ func getAvatarFile(r *http.Request) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	resized := image.NewNRGBA(image.Rect(0, 0, 64, 64))
-	draw.CatmullRom.Scale(resized, resized.Bounds(), i, i.Bounds(), draw.Src, nil)
+	resized := imageutil.Resize(i, 64, 64)
 	var buff bytes.Buffer
 	if err := jpeg.Encode(&buff, resized, nil); err != nil {
 		return nil, err
