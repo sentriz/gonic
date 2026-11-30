@@ -3,6 +3,7 @@ package ctrlsubsonic
 import (
 	"context"
 	"crypto/md5"
+	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"encoding/xml"
@@ -291,7 +292,7 @@ func checkCredsToken(password, token, salt string) bool {
 	toHash := fmt.Sprintf("%s%s", password, salt)
 	hash := md5.Sum([]byte(toHash))
 	expToken := hex.EncodeToString(hash[:])
-	return token == expToken
+	return subtle.ConstantTimeCompare([]byte(token), []byte(expToken)) == 1
 }
 
 func checkCredsBasic(password, given string) bool {
@@ -299,7 +300,7 @@ func checkCredsBasic(password, given string) bool {
 		bytes, _ := hex.DecodeString(given[4:])
 		given = string(bytes)
 	}
-	return password == given
+	return subtle.ConstantTimeCompare([]byte(password), []byte(given)) == 1
 }
 
 type errWriter struct {

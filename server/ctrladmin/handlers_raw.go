@@ -1,6 +1,7 @@
 package ctrladmin
 
 import (
+	"crypto/subtle"
 	"fmt"
 	"net/http"
 
@@ -24,7 +25,7 @@ func (c *Controller) ServeLoginDo(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, c.resolveProxyPath("/admin/login"), http.StatusSeeOther)
 		return
 	}
-	if user == nil || password != user.Password {
+	if user == nil || subtle.ConstantTimeCompare([]byte(password), []byte(user.Password)) != 1 {
 		sessAddFlashW(session, []string{"invalid username / password"})
 		sessLogSave(session, w, r)
 		http.Redirect(w, r, c.resolveProxyPath("/admin/login"), http.StatusSeeOther)
