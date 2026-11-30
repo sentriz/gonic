@@ -346,7 +346,7 @@ func (c *Controller) ServeGetArtistInfoTwo(r *http.Request) *spec.Response {
 	}
 
 	coverID := artist.SID()
-	if info.ImageURL == "" && artist.CoverAlbumID != 0 {
+	if artist.CoverPath == "" && info.ImageURL == "" && artist.CoverAlbumID != 0 {
 		coverID = &specid.ID{Type: specid.Album, Value: artist.CoverAlbumID}
 	}
 
@@ -354,7 +354,9 @@ func (c *Controller) ServeGetArtistInfoTwo(r *http.Request) *spec.Response {
 	sub.ArtistInfoTwo.MediumImageURL = c.genArtistCoverURL(r, coverID, 126)
 	sub.ArtistInfoTwo.LargeImageURL = c.genArtistCoverURL(r, coverID, 256)
 
-	if info.ImageURL != "" {
+	if artist.CoverPath != "" {
+		sub.ArtistInfoTwo.ArtistImageURL = sub.ArtistInfoTwo.LargeImageURL
+	} else if info.ImageURL != "" {
 		sub.ArtistInfoTwo.SmallImageURL = info.ImageURL
 		sub.ArtistInfoTwo.MediumImageURL = info.ImageURL
 		sub.ArtistInfoTwo.LargeImageURL = info.ImageURL

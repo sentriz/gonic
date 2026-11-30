@@ -15,7 +15,57 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"go.senan.xyz/gonic/cache"
+	"go.senan.xyz/gonic/db"
+	"go.senan.xyz/gonic/server/ctrlsubsonic/spec"
 )
+
+func TestLocalArtistThumb(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	f.contr.coverCache = cache.New(t.TempDir(), 10)
+	dir := filepath.Join(f.m.TmpDir(), "m-0", "artist-a", "album-aa")
+	paths := []string{filepath.Join(dir, "first.png"), filepath.Join(dir, "second.png")}
+	for i, path := range paths {
+		img := image.NewRGBA(image.Rect(0, 0, 4, 4))
+		img.Set(0, 0, []color.RGBA{{R: 255, A: 255}, {B: 255, A: 255}}[i])
+		file, err := os.Create(path)
+		require.NoError(t, err)
+		require.NoError(t, png.Encode(file, img))
+		require.NoError(t, file.Close())
+	}
+	for i, path := range paths {
+		require.NoError(t, f.dbc.Model(&f.artistA).Update("cover_path", path).Error)
+		w, r := makeHTTPMock(url.Values{"id": {f.artistA.SID().String()}, "size": {"4"}}, f.admin)
+		require.Nil(t, f.contr.ServeGetCoverArt(w, r))
+		img, _, err := image.Decode(w.Body)
+		require.NoError(t, err)
+		c := color.RGBAModel.Convert(img.At(0, 0)).(color.RGBA)
+		if i == 0 {
+			require.Greater(t, c.R, c.B)
+		} else {
+			require.Greater(t, c.B, c.R)
+		}
+
+		_, r = makeHTTPMock(url.Values{"id": {f.artistA.SID().String()}}, f.admin)
+		info := f.contr.ServeGetArtistInfoTwo(r).ArtistInfoTwo
+		require.Contains(t, info.LargeImageURL, "/rest/getCoverArt?")
+		require.Equal(t, info.LargeImageURL, info.ArtistImageURL)
+
+		var artist spec.ArtistRow
+		require.NoError(t, f.dbc.Scopes(spec.ArtistWithRoles).First(&artist, f.artistA.ID).Error)
+		require.Equal(t, f.artistA.SID(), spec.NewArtistByTags(&artist).CoverID)
+	}
+
+	require.NoError(t, f.dbc.Model(&f.artistA).Update("cover_path", "").Error)
+	_, r := makeHTTPMock(url.Values{"id": {f.artistA.SID().String()}}, f.admin)
+	info := f.contr.ServeGetArtistInfoTwo(r).ArtistInfoTwo
+	require.Equal(t, "https://example.invalid/artist-a.jpg", info.LargeImageURL)
+
+	require.NoError(t, f.dbc.Delete(&db.ArtistInfo{ID: f.artistA.ID}).Error)
+	var artist spec.ArtistRow
+	require.NoError(t, f.dbc.Scopes(spec.ArtistWithRoles).Preload("Info").First(&artist, f.artistA.ID).Error)
+	require.Equal(t, f.albumAB.SID(), spec.NewArtistByTags(&artist).CoverID)
+}
 
 func TestGetCoverArtSourceChanged(t *testing.T) {
 	t.Parallel()
