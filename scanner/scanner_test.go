@@ -987,14 +987,17 @@ func TestIncrementalScanNoChangeNoUpdatedAt(t *testing.T) {
 	m.AddItems()
 
 	m.ScanAndClean()
-	var albumA db.Album
-	assert.NoError(t, m.DB().Joins("JOIN album_credits ON album_credits.album_id=albums.id AND album_credits.role='albumartist'").Order("updated_at DESC").Find(&albumA).Error)
+	var albumsA []db.Album
+	require.NoError(t, m.DB().Order("id").Find(&albumsA).Error)
 
 	m.ScanAndClean()
-	var albumB db.Album
-	assert.NoError(t, m.DB().Joins("JOIN album_credits ON album_credits.album_id=albums.id AND album_credits.role='albumartist'").Order("updated_at DESC").Find(&albumB).Error)
+	var albumsB []db.Album
+	require.NoError(t, m.DB().Order("id").Find(&albumsB).Error)
 
-	assert.Equal(t, albumB.UpdatedAt, albumA.UpdatedAt)
+	require.Len(t, albumsB, len(albumsA))
+	for i, album := range albumsA {
+		assert.Equal(t, album.UpdatedAt, albumsB[i].UpdatedAt, "album %d", album.ID)
+	}
 }
 
 // https://github.com/sentriz/gonic/issues/230
