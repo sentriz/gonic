@@ -42,6 +42,7 @@ const (
 	coverCacheExt    = ".jpeg"
 )
 
+// must match coverCacheExt
 func coverCacheEncode(w io.Writer, img image.Image) error {
 	return jpeg.Encode(w, img, &jpeg.Options{Quality: 95})
 }
