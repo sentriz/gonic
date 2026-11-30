@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -355,8 +354,6 @@ func (s *Scanner) scanDir(st *State, absPath string) error {
 		timeSpec times.Timespec
 	}
 	trackUpdates := make([]trackUpdate, 0, len(trackPaths))
-
-	sort.Strings(trackPaths)
 
 	for i, basename := range trackPaths {
 		absPath := filepath.Join(musicDir, relPath, basename)
