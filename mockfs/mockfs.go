@@ -46,9 +46,6 @@ func newMockFS(tb testing.TB, dirs []string, excludePattern string) *MockFS {
 		}
 	})
 
-	if err := dbc.Migrate(db.MigrationContext{}); err != nil {
-		tb.Fatalf("migrate db db: %v", err)
-	}
 	dbc.LogMode(false)
 
 	tmpDir := tb.TempDir()

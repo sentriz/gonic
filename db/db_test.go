@@ -27,9 +27,6 @@ func TestGetSetting(t *testing.T) {
 	if err != nil {
 		t.Fatalf("error creating db: %v", err)
 	}
-	if err := testDB.Migrate(MigrationContext{}); err != nil {
-		t.Fatalf("error migrating db: %v", err)
-	}
 
 	require.NoError(t, testDB.SetSetting(key, value))
 
@@ -48,7 +45,6 @@ func TestPreloadManyRows(t *testing.T) {
 
 	testDB, err := NewMock(deps.DBDriverOptions())
 	require.NoError(t, err)
-	require.NoError(t, testDB.Migrate(MigrationContext{}))
 
 	const n = 40_000
 	require.NoError(t, testDB.Exec(`

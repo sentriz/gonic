@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/araddon/dateparse"
@@ -21,6 +22,29 @@ import (
 
 type DB struct {
 	*gorm.DB
+}
+
+//nolint:gochecknoinits
+func init() {
+	// gorm binds a variable per parent row when preloading, so big lists hit SQLite's limit. preload in chunks instead
+	// TODO: remove once we're off gorm v1's preloading, eg. for batched loading, gorm v2, or no gorm at all
+	const chunkSize = 5000
+	preload := gorm.DefaultCallback.Query().Get("gorm:preload")
+	gorm.DefaultCallback.Query().Replace("gorm:preload", func(scope *gorm.Scope) {
+		rows := scope.IndirectValue()
+		if rows.Kind() != reflect.Slice || rows.Len() <= chunkSize {
+			preload(scope)
+			return
+		}
+		all := scope.Value
+		defer func() { scope.Value = all }()
+		for i := 0; i < rows.Len() && !scope.HasError(); i += chunkSize {
+			chunk := reflect.New(rows.Type())
+			chunk.Elem().Set(rows.Slice(i, min(i+chunkSize, rows.Len())))
+			scope.Value = chunk.Interface()
+			preload(scope)
+		}
+	})
 }
 
 func New(path string, opts url.Values, logQueries bool) (*DB, error) {
@@ -40,26 +64,6 @@ func New(path string, opts url.Values, logQueries bool) (*DB, error) {
 		db.LogMode(true)
 	}
 
-	// gorm binds a variable per parent row when preloading, so big lists hit SQLite's limit. preload in chunks instead
-	// TODO: remove once we're off gorm v1's preloading, eg. for batched loading, gorm v2, or no gorm at all
-	const chunkSize = 5000
-	preload := db.Callback().Query().Get("gorm:preload")
-	db.Callback().Query().Replace("gorm:preload", func(scope *gorm.Scope) {
-		rows := scope.IndirectValue()
-		if rows.Kind() != reflect.Slice || rows.Len() <= chunkSize {
-			preload(scope)
-			return
-		}
-		all := scope.Value
-		defer func() { scope.Value = all }()
-		for i := 0; i < rows.Len() && !scope.HasError(); i += chunkSize {
-			chunk := reflect.New(rows.Type())
-			chunk.Elem().Set(rows.Slice(i, min(i+chunkSize, rows.Len())))
-			scope.Value = chunk.Interface()
-			preload(scope)
-		}
-	})
-
 	db.DB().SetMaxOpenConns(4)
 
 	return &DB{DB: db}, nil
@@ -72,8 +76,17 @@ func NewMock(opts url.Values) (*DB, error) {
 	}
 	// in-memory databases can't be shared across multiple connections
 	d.DB.DB().SetMaxOpenConns(1)
+
+	// gorm caches model structs globally and fills them in after caching, so let one migration fill the cache before parallel tests read it
+	mockMigrateOnce.Do(func() { _ = d.Migrate(MigrationContext{}) })
+	if err := d.Migrate(MigrationContext{}); err != nil {
+		return nil, fmt.Errorf("migrate: %w", err)
+	}
 	return d, nil
 }
+
+//nolint:gochecknoglobals
+var mockMigrateOnce sync.Once
 
 func (db *DB) InsertBulkLeftMany(table string, head []string, left int, col []int) error {
 	rows := make([][]any, len(col))
