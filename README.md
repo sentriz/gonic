@@ -96,6 +96,32 @@ in every mode, a field stored with several values (such as more than one "genre"
 
 note: `,` is a special character in the environment variable parser. if you wish to use `,` for example for splitting genres, the `,` must be escaped with `\`. for example `"delim \,"`.
 
+## local artist photos
+
+gonic reads the `album/artistthumb` field from `album.nfo` files. the local images
+take precedence over the Last.fm and fallbacks ones.
+
+```xml
+<root xmlns="NFOStandard">
+  <media>
+    <album>
+      <musicbrainzartistid>b10bbbfc-cf9e-42e0-be17-e2c3e1d2600d</musicbrainzartistid>
+      <artistthumb>
+        <relativepath>artist.jpg</relativepath>
+      </artistthumb>
+    </album>
+  </media>
+</root>
+```
+
+the images are matched to tagged artists via the Musicbrainz artist ID only.
+`relativepath`, local paths in `url`,
+and `file:///` URLs are supported. images may be elsewhere within the album's
+configured music directory (for example `../folder.jpg`), or within the resolved
+album directory for symlinked albums. symlinks cannot escape these directories.
+the local image paths extracted from the NFO are stored in the
+database just like album covers, and are tied to the NFO file.
+
 ## screenshots
 
 |                                                                                 |                                                                                 |                                                                                 |                                                                                 |                                                                                 |
