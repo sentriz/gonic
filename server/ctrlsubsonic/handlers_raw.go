@@ -42,7 +42,7 @@ const (
 	coverCacheExt    = ".jpeg"
 )
 
-func encodeCover(w io.Writer, img image.Image) error {
+func coverCacheEncode(w io.Writer, img image.Image) error {
 	return jpeg.Encode(w, img, &jpeg.Options{Quality: 95})
 }
 
@@ -131,7 +131,7 @@ func (c *Controller) ServeGetCoverArt(w http.ResponseWriter, r *http.Request) *s
 	if err != nil {
 		return spec.NewError(0, "saving cover %q: %v", id, err)
 	}
-	if err := errors.Join(encodeCover(file, resized), file.Close()); err != nil {
+	if err := errors.Join(coverCacheEncode(file, resized), file.Close()); err != nil {
 		return spec.NewError(0, "saving cover %q: %v", id, err)
 	}
 
