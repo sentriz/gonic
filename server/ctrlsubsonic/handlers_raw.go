@@ -76,7 +76,7 @@ func (c *Controller) ServeGetCoverArt(w http.ResponseWriter, r *http.Request) *s
 	c.coverCache.RLock()
 	defer c.coverCache.RUnlock()
 
-	cachePath, err := fileutil.SafeJoin(c.coverCache.Path(), coverCacheFilename(id.String(), size))
+	cachePath, err := fileutil.SafeJoin(c.coverCache.Path(), fmt.Sprintf("%s-%d.jpeg", id, size))
 	if err != nil {
 		return spec.NewError(0, "bad cover id %q: %v", id, err)
 	}
@@ -107,7 +107,7 @@ func (c *Controller) ServeGetCoverArt(w http.ResponseWriter, r *http.Request) *s
 	minSize := min(size, max(img.Bounds().Dx(), img.Bounds().Dy()))
 
 	if minSize != size {
-		cachePath, err = fileutil.SafeJoin(c.coverCache.Path(), coverCacheFilename(id.String(), minSize))
+		cachePath, err = fileutil.SafeJoin(c.coverCache.Path(), fmt.Sprintf("%s-%d.jpeg", id, minSize))
 		if err != nil {
 			return spec.NewError(0, "bad cover id %q: %v", id, err)
 		}
@@ -131,10 +131,6 @@ func (c *Controller) ServeGetCoverArt(w http.ResponseWriter, r *http.Request) *s
 
 	serve(cachePath)
 	return nil
-}
-
-func coverCacheFilename(idStr string, size int) string {
-	return fmt.Sprintf("%s-%d.jpeg", idStr, size)
 }
 
 func isCachedCoverFresh(cachePath string, sourceChanged time.Time) bool {
