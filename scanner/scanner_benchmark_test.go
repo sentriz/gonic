@@ -20,7 +20,7 @@ func BenchmarkScanIncremental(b *testing.B) {
 }
 
 func BenchmarkScanFull(b *testing.B) {
-	for b.Loop() {
+	for range b.N {
 		m := mockfs.New(b)
 		for i := range 5 {
 			m.AddItemsPrefix(fmt.Sprintf("t-%d", i))
