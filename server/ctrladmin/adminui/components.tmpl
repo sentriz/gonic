@@ -4,9 +4,7 @@
             <span class="text-gray-500/80 w-4">{{ component "icon" .Props.Icon }}{{ end }}</span>
             <span class="text-gray-900 dark:text-gray-100 font-bold">{{ .Props.Name }}</span>
         </div>
-{{/*        <hr class="bg-gray-900/30 my-1" /> */}}
-{{/*        <hr class="bg-border-600 my-1" />  */}}
-        <hr class="bg-gray-900/30 dark:bg-gray-400/30 my-1" />
+        <hr class="bg-gray-900/30 dark:border-[#363b3d] my-1" />
         {{ if .Props.Desc }}
             <div class="font-medium text-gray-500 dark:text-gray-400 max-w-[700px]">{{ .Props.Desc }}</div>
         {{ end }}

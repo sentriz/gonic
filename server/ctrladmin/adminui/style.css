@@ -31,28 +31,28 @@
   :root {
     /* Text */
     --color-gray-50: 249 250 251;
-    --color-gray-100: 243 244 246;
-    --color-gray-200: 229 231 235;
-    --color-gray-300: 209 213 219;
-    --color-gray-400: 156 163 175;
-    --color-gray-500: 156 163 175;
+    --color-gray-100: 243 244 245;
+    --color-gray-200: 217 214 209;
+    --color-gray-300: 175 169 158;
+    --color-gray-400: 175 169 158;
+    --color-gray-500: 175 169 158;
     --color-gray-600: 107 114 128;
-    --color-gray-700: 75 85 99;
-    --color-gray-800: 229 231 235;
-    --color-gray-900: 243 244 246;
+    --color-gray-700: 175 169 158;
+    --color-gray-800: 217 214 209;
+    --color-gray-900: 225 223 219;
     --color-gray-950: 249 250 251;
 
     /* Surfaces */
-    --color-surface-50: 31 41 55;
-    --color-surface-100: 55 65 81;
-    --color-surface-800: 31 41 55;
-    --color-surface-900: 17 24 39;
+    --color-surface-50: 25 33 44;
+    --color-surface-100: 25 33 44;
+    --color-surface-800: 25 33 44;
+    --color-surface-900: 14 19 31;
 
     /* Borders */
-    --color-border-300: 75 85 99;
-    --color-border-400: 107 114 128;
-    --color-border-600: 75 85 99;
-    --color-border-700: 55 65 81;
+    --color-border-300: 54 59 61;
+    --color-border-400: 54 59 61;
+    --color-border-600: 54 59 61;
+    --color-border-700: 118 109 97;
   }
 }
 
