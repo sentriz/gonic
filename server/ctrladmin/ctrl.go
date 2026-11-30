@@ -17,7 +17,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/dustin/go-humanize"
 	"github.com/gorilla/sessions"
 	"github.com/philippta/go-template/html/template"
 	"github.com/sentriz/gormstore"
@@ -324,7 +323,7 @@ func funcMap() template.FuncMap {
 		"date": func(in time.Time) string {
 			return strings.ToLower(in.Format("Jan 02, 2006"))
 		},
-		"dateHuman": humanize.Time,
+		"dateHuman": relativeTime,
 		"base64":    base64.StdEncoding.EncodeToString,
 		"props": func(parent any, values ...any) map[string]any {
 			if len(values)%2 != 0 {
@@ -350,6 +349,57 @@ func funcMap() template.FuncMap {
 }
 
 //  utilities
+
+func relativeTime(then time.Time) string {
+	return relativeTimeAt(then, time.Now())
+}
+
+// relativeTimeAt makes testing easier.
+func relativeTimeAt(then, now time.Time) string {
+	const (
+		day   = 24 * time.Hour
+		month = 30 * day
+		year  = 12 * month
+	)
+	elapsed, suffix := now.Sub(then), "ago"
+	if then.After(now) {
+		elapsed, suffix = then.Sub(now), "from now"
+	}
+	if elapsed < time.Second {
+		return "now"
+	}
+	if elapsed >= 100*year {
+		return "a long while " + suffix
+	}
+	for _, unit := range []struct {
+		duration time.Duration
+		name     string
+	}{
+		{year, "year"},
+		{month, "month"},
+		{7 * day, "week"},
+		{day, "day"},
+		{time.Hour, "hour"},
+		{time.Minute, "minute"},
+		{time.Second, "second"},
+	} {
+		if elapsed < unit.duration {
+			continue
+		}
+		count := elapsed / unit.duration
+		if unit.duration == year {
+			if elapsed >= 18*month {
+				count = max(2, count)
+			}
+		}
+		name := unit.name
+		if count != 1 {
+			name += "s"
+		}
+		return fmt.Sprintf("%d %s %s", count, name, suffix)
+	}
+	panic("unreachable")
+}
 
 type FlashType string
 
