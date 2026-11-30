@@ -39,13 +39,6 @@ import (
 
 const coverDefaultSize = 600
 
-const coverCacheExt = ".jpeg"
-
-// must match coverCacheExt
-func coverCacheEncode(w io.Writer, img image.Image) error {
-	return jpeg.Encode(w, img, &jpeg.Options{Quality: 95})
-}
-
 func (c *Controller) ServeGetCoverArt(w http.ResponseWriter, r *http.Request) *spec.Response {
 	params := r.Context().Value(CtxParams).(params.Params)
 	id, err := params.GetID("id")
@@ -137,6 +130,13 @@ func (c *Controller) ServeGetCoverArt(w http.ResponseWriter, r *http.Request) *s
 
 	serve(cachePath)
 	return nil
+}
+
+const coverCacheExt = ".jpeg"
+
+// must match coverCacheExt
+func coverCacheEncode(w io.Writer, img image.Image) error {
+	return jpeg.Encode(w, img, &jpeg.Options{Quality: 95})
 }
 
 func isCachedCoverFresh(cachePath string, sourceChanged time.Time) bool {
