@@ -708,7 +708,7 @@ func getAvatarFile(r *http.Request) ([]byte, error) {
 		return nil, fmt.Errorf("read form file: %w", err)
 	}
 	defer file.Close()
-	i, err := imageutil.Decode(file)
+	i, err := imageutil.DecodeLimit(file, 4096*4096)
 	if err != nil {
 		return nil, err
 	}

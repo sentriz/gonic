@@ -100,7 +100,7 @@ func (c *Controller) ServeGetCoverArt(w http.ResponseWriter, r *http.Request) *s
 	}
 	defer reader.Close()
 
-	img, err := imageutil.Decode(reader)
+	img, err := imageutil.DecodeLimit(reader, 4096*4096)
 	if err != nil {
 		return spec.NewError(0, "decode for cover %q: %v", id, err)
 	}
