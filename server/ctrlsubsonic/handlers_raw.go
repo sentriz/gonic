@@ -37,10 +37,9 @@ import (
 //   b) return a non-nil spec.Response
 //  _but not both_
 
-const (
-	coverDefaultSize = 600
-	coverCacheExt    = ".jpeg"
-)
+const coverDefaultSize = 600
+
+const coverCacheExt = ".jpeg"
 
 // must match coverCacheExt
 func coverCacheEncode(w io.Writer, img image.Image) error {
