@@ -4,9 +4,7 @@ package ctrladmin
 import (
 	"bytes"
 	"fmt"
-	"image"
 	"image/jpeg"
-	"io"
 	"log"
 	"net/http"
 	"net/url"
@@ -15,10 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/disintegration/imaging"
-
 	"go.senan.xyz/gonic/db"
 	"go.senan.xyz/gonic/handlerutil"
+	"go.senan.xyz/gonic/imageutil"
 	"go.senan.xyz/gonic/listenbrainz"
 	"go.senan.xyz/gonic/scanner"
 	"go.senan.xyz/gonic/transcode"
@@ -708,21 +705,11 @@ func getAvatarFile(r *http.Request) ([]byte, error) {
 		return nil, fmt.Errorf("read form file: %w", err)
 	}
 	defer file.Close()
-	cfg, _, err := image.DecodeConfig(file) // check declared dimensions before decoding to avoid OOM errors
+	i, err := imageutil.DecodeLimit(file, 4096*4096)
 	if err != nil {
-		return nil, fmt.Errorf("decode image config: %w", err)
+		return nil, err
 	}
-	if int64(cfg.Width)*int64(cfg.Height) > 1<<24 { // allows up to something like 4096x4096
-		return nil, fmt.Errorf("image too large: %dx%d", cfg.Width, cfg.Height)
-	}
-	if _, err := file.Seek(0, io.SeekStart); err != nil {
-		return nil, fmt.Errorf("rewind: %w", err)
-	}
-	i, _, err := image.Decode(file)
-	if err != nil {
-		return nil, fmt.Errorf("decode image: %w", err)
-	}
-	resized := imaging.Resize(i, 64, 64, imaging.Lanczos)
+	resized := imageutil.Resize(i, 64, 64)
 	var buff bytes.Buffer
 	if err := jpeg.Encode(&buff, resized, nil); err != nil {
 		return nil, err

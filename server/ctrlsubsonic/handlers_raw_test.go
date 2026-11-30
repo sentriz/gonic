@@ -1,6 +1,7 @@
 package ctrlsubsonic
 
 import (
+	"bytes"
 	"fmt"
 	"image"
 	"image/color"
@@ -16,6 +17,16 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.senan.xyz/gonic/cache"
 )
+
+func TestCoverCacheExtMatchesEncode(t *testing.T) {
+	t.Parallel()
+
+	var buf bytes.Buffer
+	require.NoError(t, coverCacheEncode(&buf, image.NewRGBA(image.Rect(0, 0, 1, 1))))
+	_, format, err := image.DecodeConfig(&buf)
+	require.NoError(t, err)
+	require.Equal(t, coverCacheExt, "."+format)
+}
 
 func TestGetCoverArtSourceChanged(t *testing.T) {
 	t.Parallel()

@@ -21,10 +21,6 @@ import (
 	"syscall"
 	"time"
 
-	// avatar encode/decode
-	_ "image/gif"
-	_ "image/png"
-
 	"github.com/google/shlex"
 	"github.com/sentriz/gormstore"
 	"golang.org/x/sync/errgroup"
