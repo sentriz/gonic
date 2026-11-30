@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"go.senan.xyz/gonic/db"
 	"go.senan.xyz/gonic/fileutil"
 )
 
@@ -21,6 +22,46 @@ type nfoAlbum struct {
 		RelativePath string `xml:"relativepath"`
 		Text         string `xml:",chardata"`
 	} `xml:"artistthumb"`
+}
+
+func (s *Scanner) scanArtistThumbs() error {
+	var albums []db.Album
+	if err := s.db.Where("id IN (SELECT album_id FROM tracks)").Order("id").Find(&albums).Error; err != nil {
+		return fmt.Errorf("find albums: %w", err)
+	}
+	covers := map[string]string{}
+	var errs []error
+	for _, album := range albums {
+		path := filepath.Join(album.RootDir, album.LeftPath, album.RightPath, "album.nfo")
+		if s.excludePattern != nil && s.excludePattern.MatchString(path) {
+			continue
+		}
+		mbid, imagePath, err := readArtistThumb(path, album.RootDir)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("read artist thumb %q: %w", path, err))
+			continue
+		}
+		if imagePath != "" && covers[mbid] == "" && (s.excludePattern == nil || !s.excludePattern.MatchString(imagePath)) {
+			covers[mbid] = imagePath
+		}
+	}
+	var artists []db.Artist
+	if err := s.db.Where("music_brainz_id<>'' OR cover_path<>''").Find(&artists).Error; err != nil {
+		return errors.Join(append(errs, fmt.Errorf("find artists: %w", err))...)
+	}
+	err := s.db.Transaction(func(tx *db.DB) error {
+		for _, artist := range artists {
+			coverPath := covers[artist.MusicBrainzID]
+			if artist.CoverPath == coverPath {
+				continue
+			}
+			if err := tx.Model(&artist).UpdateColumn("cover_path", coverPath).Error; err != nil {
+				return fmt.Errorf("save artist cover: %w", err)
+			}
+		}
+		return nil
+	})
+	return errors.Join(append(errs, err)...)
 }
 
 func readArtistThumb(path, musicRoot string) (mbid string, imagePath string, err error) {

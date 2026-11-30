@@ -130,6 +130,123 @@ func TestUpdatedCover(t *testing.T) {
 	assert.Equal(t, album.Cover, "cover.jpg")                                                                  // album has cover
 }
 
+func TestArtistCover(t *testing.T) {
+	t.Parallel()
+	m := mockfs.New(t)
+	const mbid = "b10bbbfc-cf9e-42e0-be17-e2c3e1d2600d"
+	for _, album := range []string{"first", "second", "other"} {
+		id := mbid
+		if album == "other" {
+			id = "00000000-0000-0000-0000-000000000001"
+		}
+		m.SetTrack(album+"/track.flac", func(info *mockfs.TagInfo) {
+			normtag.Set(info.Tags, normtag.Artist, "same name")
+			normtag.Set(info.Tags, normtag.AlbumArtist, "same name")
+			normtag.Set(info.Tags, normtag.MusicBrainzArtistID, id)
+			normtag.Set(info.Tags, normtag.MusicBrainzAlbumArtistID, id)
+		})
+	}
+	m.ScanAndClean()
+	var track db.Track
+	require.NoError(t, m.DB().First(&track).Error)
+	updatedAt := track.UpdatedAt
+	nfoPath := filepath.Join(m.TmpDir(), "first", "album.nfo")
+	writeNFO := func(name string) {
+		nfo := fmt.Sprintf("<album><artist>different name</artist><musicbrainzartistid>%s</musicbrainzartistid><artistthumb><relativepath>%s</relativepath></artistthumb></album>", mbid, name)
+		require.NoError(t, os.WriteFile(nfoPath, []byte(nfo), 0o600))
+	}
+	getArtist := func() db.Artist {
+		var artist db.Artist
+		require.NoError(t, m.DB().Where("music_brainz_id=?", mbid).First(&artist).Error)
+		return artist
+	}
+	for _, name := range []string{"photo.jpg", "updated.jpg", "../folder.jpg"} {
+		m.AddCover("first/" + name)
+		writeNFO(name)
+		m.ScanAndClean()
+		require.Equal(t, filepath.Join(m.TmpDir(), "first", name), getArtist().CoverPath)
+		require.NoError(t, m.DB().First(&track, track.ID).Error)
+		require.Equal(t, updatedAt, track.UpdatedAt)
+	}
+	var other db.Artist
+	require.NoError(t, m.DB().Where("music_brainz_id<>?", mbid).First(&other).Error)
+	require.Empty(t, other.CoverPath)
+
+	require.NoError(t, os.Remove(nfoPath))
+	m.ScanAndClean()
+	require.Empty(t, getArtist().CoverPath)
+
+	writeNFO("photo.jpg")
+	m.ScanAndClean()
+	require.NotEmpty(t, getArtist().CoverPath)
+	m.RemoveAll("first")
+	m.ScanAndClean()
+	require.Empty(t, getArtist().CoverPath)
+}
+
+func TestArtistCoverErrorIsolation(t *testing.T) {
+	t.Parallel()
+	for _, invalidNFO := range []string{
+		"<album><artistthumb>",
+		"<album><musicbrainzartistid>a</musicbrainzartistid><artistthumb>missing.jpg</artistthumb></album>",
+	} {
+		t.Parallel()
+		t.Run(invalidNFO, func(t *testing.T) {
+			m := mockfs.New(t)
+			for _, name := range []string{"a", "b", "c"} {
+				m.SetTrack(name+"/track.flac", func(info *mockfs.TagInfo) {
+					normtag.Set(info.Tags, normtag.Artist, name)
+					normtag.Set(info.Tags, normtag.AlbumArtist, name)
+					normtag.Set(info.Tags, normtag.MusicBrainzArtistID, name)
+					normtag.Set(info.Tags, normtag.MusicBrainzAlbumArtistID, name)
+				})
+				m.AddCover(name + "/artist.jpg")
+				doc := fmt.Sprintf("<album><musicbrainzartistid>%s</musicbrainzartistid><artistthumb>artist.jpg</artistthumb></album>", name)
+				require.NoError(t, os.WriteFile(filepath.Join(m.TmpDir(), name, "album.nfo"), []byte(doc), 0o600))
+			}
+			m.ScanAndClean()
+			badPath := filepath.Join(m.TmpDir(), "a", "album.nfo")
+			require.NoError(t, os.WriteFile(badPath, []byte(invalidNFO), 0o600))
+			m.AddCover("b/updated.jpg")
+			doc := "<album><musicbrainzartistid>b</musicbrainzartistid><artistthumb>updated.jpg</artistthumb></album>"
+			require.NoError(t, os.WriteFile(filepath.Join(m.TmpDir(), "b", "album.nfo"), []byte(doc), 0o600))
+			require.NoError(t, os.Remove(filepath.Join(m.TmpDir(), "c", "album.nfo")))
+
+			_, err := m.ScanAndCleanErr()
+			require.ErrorContains(t, err, badPath)
+			for _, name := range []string{"a", "b", "c"} {
+				var artist db.Artist
+				require.NoError(t, m.DB().Where("music_brainz_id=?", name).First(&artist).Error)
+				if name == "b" {
+					require.Equal(t, filepath.Join(m.TmpDir(), "b", "updated.jpg"), artist.CoverPath)
+				} else {
+					require.Empty(t, artist.CoverPath)
+				}
+			}
+		})
+	}
+}
+
+func TestArtistCoverSymlinkedAlbum(t *testing.T) {
+	t.Parallel()
+	m := mockfs.NewWithDirs(t, []string{"scan"})
+	m.SetTrack("outside/album/track.flac", func(info *mockfs.TagInfo) {
+		normtag.Set(info.Tags, normtag.Artist, "artist")
+		normtag.Set(info.Tags, normtag.AlbumArtist, "artist")
+		normtag.Set(info.Tags, normtag.MusicBrainzArtistID, "artist-id")
+		normtag.Set(info.Tags, normtag.MusicBrainzAlbumArtistID, "artist-id")
+	})
+	m.AddCover("outside/album/artist.jpg")
+	dir := filepath.Join(m.TmpDir(), "outside", "album")
+	doc := "<album><musicbrainzartistid>artist-id</musicbrainzartistid><artistthumb>artist.jpg</artistthumb></album>"
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "album.nfo"), []byte(doc), 0o600))
+	m.Symlink(dir, filepath.Join(m.TmpDir(), "scan", "album"))
+	m.ScanAndClean()
+	var artist db.Artist
+	require.NoError(t, m.DB().Where("music_brainz_id=?", "artist-id").First(&artist).Error)
+	require.Equal(t, filepath.Join(dir, "artist.jpg"), artist.CoverPath)
+}
+
 func TestCoverBeforeTracks(t *testing.T) {
 	t.Parallel()
 	m := mockfs.New(t)
