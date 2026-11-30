@@ -6,6 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/gif"
+	"image/jpeg"
+	"image/png"
 	"io"
 	"log"
 	"net/http"
@@ -14,9 +17,11 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/disintegration/imaging"
 	"github.com/djherbis/times"
 	"github.com/jinzhu/gorm"
+	"golang.org/x/image/bmp"
+	"golang.org/x/image/draw"
+	"golang.org/x/image/tiff"
 
 	"go.senan.xyz/gonic/db"
 	"go.senan.xyz/gonic/fileutil"
@@ -137,14 +142,40 @@ func (c *Controller) ServeGetCoverArt(w http.ResponseWriter, r *http.Request) *s
 		}
 	}
 
-	resized := imaging.Fit(img, minSize, minSize, imaging.Lanczos)
+	bounds := img.Bounds()
+	longest := max(bounds.Dx(), bounds.Dy())
+	width := max(1, bounds.Dx()*minSize/longest)
+	height := max(1, bounds.Dy()*minSize/longest)
+	resized := image.NewNRGBA(image.Rect(0, 0, width, height))
+	draw.CatmullRom.Scale(resized, resized.Bounds(), img, bounds, draw.Src, nil)
 
-	if err := imaging.Save(resized, cachePath); err != nil {
+	file, err := os.Create(cachePath) //nolint:gosec // cachePath is contained to the cover cache dir via fileutil.SafeJoin
+	if err != nil {
+		return spec.NewError(0, "saving cover %q: %v", id, err)
+	}
+	if err := errors.Join(encodeCover(file, resized, format), file.Close()); err != nil {
 		return spec.NewError(0, "saving cover %q: %v", id, err)
 	}
 
 	serve(cachePath)
 	return nil
+}
+
+func encodeCover(w io.Writer, img image.Image, format string) error {
+	switch format {
+	case "jpeg":
+		return jpeg.Encode(w, img, &jpeg.Options{Quality: 95})
+	case "png":
+		return png.Encode(w, img)
+	case "gif":
+		return gif.Encode(w, img, nil)
+	case "bmp":
+		return bmp.Encode(w, img)
+	case "tiff":
+		return tiff.Encode(w, img, &tiff.Options{Compression: tiff.Deflate, Predictor: true})
+	default:
+		return fmt.Errorf("unsupported cover format %q", format)
+	}
 }
 
 func coverCacheFilename(idStr string, size int, format string) string {

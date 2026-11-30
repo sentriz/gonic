@@ -5,7 +5,9 @@ import (
 	"bytes"
 	"fmt"
 	"image"
+	_ "image/gif"
 	"image/jpeg"
+	_ "image/png"
 	"io"
 	"log"
 	"net/http"
@@ -15,7 +17,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/disintegration/imaging"
+	_ "golang.org/x/image/bmp"
+	"golang.org/x/image/draw"
+	_ "golang.org/x/image/tiff"
 
 	"go.senan.xyz/gonic/db"
 	"go.senan.xyz/gonic/handlerutil"
@@ -722,7 +726,8 @@ func getAvatarFile(r *http.Request) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("decode image: %w", err)
 	}
-	resized := imaging.Resize(i, 64, 64, imaging.Lanczos)
+	resized := image.NewNRGBA(image.Rect(0, 0, 64, 64))
+	draw.CatmullRom.Scale(resized, resized.Bounds(), i, i.Bounds(), draw.Src, nil)
 	var buff bytes.Buffer
 	if err := jpeg.Encode(&buff, resized, nil); err != nil {
 		return nil, err
