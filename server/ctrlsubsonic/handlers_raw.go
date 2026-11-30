@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"image"
 	"image/jpeg"
 	"io"
 	"log"
@@ -38,7 +39,12 @@ import (
 
 const (
 	coverDefaultSize = 600
+	coverCacheExt    = ".jpeg"
 )
+
+func encodeCover(w io.Writer, img image.Image) error {
+	return jpeg.Encode(w, img, &jpeg.Options{Quality: 95})
+}
 
 func (c *Controller) ServeGetCoverArt(w http.ResponseWriter, r *http.Request) *spec.Response {
 	params := r.Context().Value(CtxParams).(params.Params)
@@ -76,7 +82,7 @@ func (c *Controller) ServeGetCoverArt(w http.ResponseWriter, r *http.Request) *s
 	c.coverCache.RLock()
 	defer c.coverCache.RUnlock()
 
-	cachePath, err := fileutil.SafeJoin(c.coverCache.Path(), fmt.Sprintf("%s-%d.jpeg", id, size))
+	cachePath, err := fileutil.SafeJoin(c.coverCache.Path(), fmt.Sprintf("%s-%d%s", id, size, coverCacheExt))
 	if err != nil {
 		return spec.NewError(0, "bad cover id %q: %v", id, err)
 	}
@@ -107,7 +113,7 @@ func (c *Controller) ServeGetCoverArt(w http.ResponseWriter, r *http.Request) *s
 	minSize := min(size, max(img.Bounds().Dx(), img.Bounds().Dy()))
 
 	if minSize != size {
-		cachePath, err = fileutil.SafeJoin(c.coverCache.Path(), fmt.Sprintf("%s-%d.jpeg", id, minSize))
+		cachePath, err = fileutil.SafeJoin(c.coverCache.Path(), fmt.Sprintf("%s-%d%s", id, minSize, coverCacheExt))
 		if err != nil {
 			return spec.NewError(0, "bad cover id %q: %v", id, err)
 		}
@@ -125,7 +131,7 @@ func (c *Controller) ServeGetCoverArt(w http.ResponseWriter, r *http.Request) *s
 	if err != nil {
 		return spec.NewError(0, "saving cover %q: %v", id, err)
 	}
-	if err := errors.Join(jpeg.Encode(file, resized, &jpeg.Options{Quality: 95}), file.Close()); err != nil {
+	if err := errors.Join(encodeCover(file, resized), file.Close()); err != nil {
 		return spec.NewError(0, "saving cover %q: %v", id, err)
 	}
 
