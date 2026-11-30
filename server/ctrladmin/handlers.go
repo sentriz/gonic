@@ -5,10 +5,7 @@ import (
 	"bytes"
 	"fmt"
 	"image"
-	_ "image/gif"
 	"image/jpeg"
-	_ "image/png"
-	"io"
 	"log"
 	"net/http"
 	"net/url"
@@ -17,12 +14,11 @@ import (
 	"strings"
 	"time"
 
-	_ "golang.org/x/image/bmp"
 	"golang.org/x/image/draw"
-	_ "golang.org/x/image/tiff"
 
 	"go.senan.xyz/gonic/db"
 	"go.senan.xyz/gonic/handlerutil"
+	"go.senan.xyz/gonic/imageutil"
 	"go.senan.xyz/gonic/listenbrainz"
 	"go.senan.xyz/gonic/scanner"
 	"go.senan.xyz/gonic/transcode"
@@ -712,19 +708,9 @@ func getAvatarFile(r *http.Request) ([]byte, error) {
 		return nil, fmt.Errorf("read form file: %w", err)
 	}
 	defer file.Close()
-	cfg, _, err := image.DecodeConfig(file) // check declared dimensions before decoding to avoid OOM errors
+	i, err := imageutil.Decode(file)
 	if err != nil {
-		return nil, fmt.Errorf("decode image config: %w", err)
-	}
-	if int64(cfg.Width)*int64(cfg.Height) > 1<<24 { // allows up to something like 4096x4096
-		return nil, fmt.Errorf("image too large: %dx%d", cfg.Width, cfg.Height)
-	}
-	if _, err := file.Seek(0, io.SeekStart); err != nil {
-		return nil, fmt.Errorf("rewind: %w", err)
-	}
-	i, _, err := image.Decode(file)
-	if err != nil {
-		return nil, fmt.Errorf("decode image: %w", err)
+		return nil, err
 	}
 	resized := image.NewNRGBA(image.Rect(0, 0, 64, 64))
 	draw.CatmullRom.Scale(resized, resized.Bounds(), i, i.Bounds(), draw.Src, nil)

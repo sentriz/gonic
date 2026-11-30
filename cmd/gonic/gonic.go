@@ -20,10 +20,6 @@ import (
 	"syscall"
 	"time"
 
-	// avatar encode/decode
-	_ "image/gif"
-	_ "image/png"
-
 	"github.com/google/shlex"
 	"github.com/gorilla/securecookie"
 	"github.com/sentriz/gormstore"

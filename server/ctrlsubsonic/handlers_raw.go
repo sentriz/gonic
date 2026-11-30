@@ -6,9 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
-	"image/gif"
 	"image/jpeg"
-	"image/png"
 	"io"
 	"log"
 	"net/http"
@@ -19,12 +17,11 @@ import (
 
 	"github.com/djherbis/times"
 	"github.com/jinzhu/gorm"
-	"golang.org/x/image/bmp"
 	"golang.org/x/image/draw"
-	"golang.org/x/image/tiff"
 
 	"go.senan.xyz/gonic/db"
 	"go.senan.xyz/gonic/fileutil"
+	"go.senan.xyz/gonic/imageutil"
 	"go.senan.xyz/gonic/infocache/artistinfocache"
 	"go.senan.xyz/gonic/playlist"
 	"go.senan.xyz/gonic/server/ctrlsubsonic/params"
@@ -43,18 +40,6 @@ import (
 
 const (
 	coverDefaultSize = 600
-)
-
-var (
-	//nolint:gochecknoglobals
-	// after the image is decoded with image.Decode, we use the "format" param as the extension
-	coverCacheFormats = []string{
-		"jpeg", // from image.RegisterFormat("jpeg") @ image/jpeg/reader.go
-		"png",  // from image.RegisterFormat("png")  @ image/png/reader.go
-		"gif",  // from image.RegisterFormat("gif")  @ image/gif/reader.go
-		"bmp",  // from image.RegisterFormat("bmp")  @ golang.org/x/image/bmp/reader.go
-		"tiff", // from image.RegisterFormat("tiff") @ golang.org/x/image/tiff/reader.go
-	}
 )
 
 func (c *Controller) ServeGetCoverArt(w http.ResponseWriter, r *http.Request) *spec.Response {
@@ -93,11 +78,9 @@ func (c *Controller) ServeGetCoverArt(w http.ResponseWriter, r *http.Request) *s
 	c.coverCache.RLock()
 	defer c.coverCache.RUnlock()
 
-	// cached cover could exist for any supported format
-	cachePath, err := findCachedCover(c.coverCache.Path(), id.String(), size)
-	if err != nil && !os.IsNotExist(err) {
-		log.Printf("error checking cache: %v", err)
-		return nil
+	cachePath, err := fileutil.SafeJoin(c.coverCache.Path(), coverCacheFilename(id.String(), size))
+	if err != nil {
+		return spec.NewError(0, "bad cover id %q: %v", id, err)
 	}
 
 	serve := func(p string) {
@@ -105,13 +88,10 @@ func (c *Controller) ServeGetCoverArt(w http.ResponseWriter, r *http.Request) *s
 		http.ServeFile(w, r, p) //nolint:gosec // p is contained to the cover cache dir via fileutil.SafeJoin
 	}
 
-	if cachePath != "" {
-		if isCachedCoverFresh(cachePath, sourceChanged) {
-			_ = os.Chtimes(cachePath, time.Now(), time.Now()) // touch for LRU eviction
-			serve(cachePath)
-			return nil
-		}
-		_ = os.Remove(cachePath) //nolint:gosec // cachePath is contained to the cover cache dir via fileutil.SafeJoin
+	if isCachedCoverFresh(cachePath, sourceChanged) {
+		_ = os.Chtimes(cachePath, time.Now(), time.Now()) // touch for LRU eviction
+		serve(cachePath)
+		return nil
 	}
 
 	reader, err := openCover()
@@ -120,7 +100,7 @@ func (c *Controller) ServeGetCoverArt(w http.ResponseWriter, r *http.Request) *s
 	}
 	defer reader.Close()
 
-	img, format, err := image.Decode(reader)
+	img, err := imageutil.Decode(reader)
 	if err != nil {
 		return spec.NewError(0, "decode for cover %q: %v", id, err)
 	}
@@ -128,12 +108,11 @@ func (c *Controller) ServeGetCoverArt(w http.ResponseWriter, r *http.Request) *s
 	// don't upscale
 	minSize := min(size, max(img.Bounds().Dx(), img.Bounds().Dy()))
 
-	cachePath, err = fileutil.SafeJoin(c.coverCache.Path(), coverCacheFilename(id.String(), minSize, format))
-	if err != nil {
-		return spec.NewError(0, "bad cover id %q: %v", id, err)
-	}
-
 	if minSize != size {
+		cachePath, err = fileutil.SafeJoin(c.coverCache.Path(), coverCacheFilename(id.String(), minSize))
+		if err != nil {
+			return spec.NewError(0, "bad cover id %q: %v", id, err)
+		}
 		// we down sized, check cache again
 		if isCachedCoverFresh(cachePath, sourceChanged) {
 			_ = os.Chtimes(cachePath, time.Now(), time.Now()) // touch for LRU eviction
@@ -153,7 +132,7 @@ func (c *Controller) ServeGetCoverArt(w http.ResponseWriter, r *http.Request) *s
 	if err != nil {
 		return spec.NewError(0, "saving cover %q: %v", id, err)
 	}
-	if err := errors.Join(encodeCover(file, resized, format), file.Close()); err != nil {
+	if err := errors.Join(jpeg.Encode(file, resized, &jpeg.Options{Quality: 95}), file.Close()); err != nil {
 		return spec.NewError(0, "saving cover %q: %v", id, err)
 	}
 
@@ -161,38 +140,8 @@ func (c *Controller) ServeGetCoverArt(w http.ResponseWriter, r *http.Request) *s
 	return nil
 }
 
-func encodeCover(w io.Writer, img image.Image, format string) error {
-	switch format {
-	case "jpeg":
-		return jpeg.Encode(w, img, &jpeg.Options{Quality: 95})
-	case "png":
-		return png.Encode(w, img)
-	case "gif":
-		return gif.Encode(w, img, nil)
-	case "bmp":
-		return bmp.Encode(w, img)
-	case "tiff":
-		return tiff.Encode(w, img, &tiff.Options{Compression: tiff.Deflate, Predictor: true})
-	default:
-		return fmt.Errorf("unsupported cover format %q", format)
-	}
-}
-
-func coverCacheFilename(idStr string, size int, format string) string {
-	return fmt.Sprintf("%s-%d.%s", idStr, size, format)
-}
-
-func findCachedCover(cacheDir, idStr string, size int) (string, error) {
-	for _, format := range coverCacheFormats {
-		cachePath, err := fileutil.SafeJoin(cacheDir, coverCacheFilename(idStr, size, format))
-		if err != nil {
-			return "", err
-		}
-		if _, err := os.Stat(cachePath); err == nil {
-			return cachePath, nil
-		}
-	}
-	return "", os.ErrNotExist
+func coverCacheFilename(idStr string, size int) string {
+	return fmt.Sprintf("%s-%d.jpeg", idStr, size)
 }
 
 func isCachedCoverFresh(cachePath string, sourceChanged time.Time) bool {
