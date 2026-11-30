@@ -107,6 +107,7 @@ func (db *DB) Migrate(ctx MigrationContext) error {
 		construct(ctx, "202609241500", migrateTrackISRCUniquePerTrack),
 		construct(ctx, "202610081200", migrateClearNegativeAudioProperties),
 		construct(ctx, "202610221200", migrateAddAudioProperties),
+		construct(ctx, "202611301221", migrateAddArtistLocalCover),
 	}
 
 	return gormigrate.
@@ -1134,4 +1135,8 @@ func migrateClearNegativeAudioProperties(tx *gorm.DB, _ MigrationContext) error 
 
 func migrateAddAudioProperties(tx *gorm.DB, _ MigrationContext) error {
 	return tx.AutoMigrate(Track{}, PodcastEpisode{}).Error
+}
+
+func migrateAddArtistLocalCover(tx *gorm.DB, _ MigrationContext) error {
+	return tx.AutoMigrate(Artist{}).Error
 }

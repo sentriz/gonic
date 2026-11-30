@@ -120,6 +120,9 @@ func (s *Scanner) ScanAndClean(opts ScanOptions) (*State, error) {
 	if err := s.cleanBookmarks(st); err != nil {
 		return nil, fmt.Errorf("clean bookmarks: %w", err)
 	}
+	if err := s.scanArtistThumbs(); err != nil {
+		st.errs = append(st.errs, fmt.Errorf("scan artist images: %w", err))
+	}
 
 	if err := s.db.SetSetting(db.LastScanTime, strconv.FormatInt(time.Now().Unix(), 10)); err != nil {
 		return nil, fmt.Errorf("set scan time: %w", err)
@@ -184,6 +187,9 @@ func (s *Scanner) ExecuteWatch(ctx context.Context) error {
 					log.Printf("error walking: %v", err)
 					continue
 				}
+			}
+			if err := s.scanArtistThumbs(); err != nil {
+				log.Printf("error scanning artist images: %v", err)
 			}
 			s.StopScanning()
 			clear(batchSeen)

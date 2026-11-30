@@ -267,6 +267,9 @@ func NewArtistByTags(a *ArtistRow) *Artist {
 			r.CoverID = a.SID()
 		}
 	}
+	if a.CoverPath != "" {
+		r.CoverID = a.SID()
+	}
 	if r.CoverID == nil && a.CoverAlbumID != 0 {
 		r.CoverID = &specid.ID{Type: specid.Album, Value: a.CoverAlbumID}
 	}

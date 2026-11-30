@@ -219,6 +219,7 @@ type Artist struct {
 	Name          string `gorm:"not null; index"`
 	NameUDec      string `sql:"default: null"`
 	MusicBrainzID string `sql:"default: ''" gorm:"not null"`
+	CoverPath     string `sql:"default: null"`
 	ArtistStar    *ArtistStar
 	ArtistRating  *ArtistRating
 	Info          *ArtistInfo `gorm:"foreignkey:id"`

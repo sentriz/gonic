@@ -324,7 +324,7 @@ type tagReader struct {
 
 func (m *tagReader) CanRead(absPath string) bool {
 	stat, _ := os.Stat(absPath)
-	return stat.Mode().IsRegular()
+	return stat.Mode().IsRegular() && deps.TagReader.CanRead(absPath)
 }
 
 func (m *tagReader) Read(absPath string) (tags.Properties, map[string][]string, error) {

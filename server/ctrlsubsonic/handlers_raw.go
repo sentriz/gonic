@@ -3,6 +3,7 @@ package ctrlsubsonic
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"image"
@@ -88,8 +89,13 @@ func (c *Controller) ServeGetCoverArt(w http.ResponseWriter, r *http.Request) *s
 	c.coverCache.RLock()
 	defer c.coverCache.RUnlock()
 
+	cacheID := id.String()
+	if id.Type == specid.Artist && sourcePath != "" {
+		cacheID = fmt.Sprintf("%s-%x", cacheID, sha256.Sum256([]byte(sourcePath)))
+	}
+
 	// cached cover could exist for any supported format
-	cachePath, err := findCachedCover(c.coverCache.Path(), id.String(), size)
+	cachePath, err := findCachedCover(c.coverCache.Path(), cacheID, size)
 	if err != nil && !os.IsNotExist(err) {
 		log.Printf("error checking cache: %v", err)
 		return nil
@@ -123,7 +129,7 @@ func (c *Controller) ServeGetCoverArt(w http.ResponseWriter, r *http.Request) *s
 	// don't upscale
 	minSize := min(size, max(img.Bounds().Dx(), img.Bounds().Dy()))
 
-	cachePath, err = fileutil.SafeJoin(c.coverCache.Path(), coverCacheFilename(id.String(), minSize, format))
+	cachePath, err = fileutil.SafeJoin(c.coverCache.Path(), coverCacheFilename(cacheID, minSize, format))
 	if err != nil {
 		return spec.NewError(0, "bad cover id %q: %v", id, err)
 	}
@@ -181,7 +187,14 @@ func coverFor(dbc *db.DB, artistInfoCache *artistinfocache.ArtistInfoCache, play
 	var err error
 	switch id.Type {
 	case specid.Artist:
-		return "", func() (io.ReadCloser, error) { return coverForArtist(artistInfoCache, id.Value) }, nil
+		var artist db.Artist
+		if err := dbc.Select("cover_path").First(&artist, id.Value).Error; err != nil {
+			return "", nil, fmt.Errorf("select artist: %w", err)
+		}
+		if artist.CoverPath == "" {
+			return "", func() (io.ReadCloser, error) { return coverForArtist(artistInfoCache, id.Value) }, nil
+		}
+		path = artist.CoverPath
 	case specid.Track:
 		path, err = coverPathForTrack(dbc, id.Value)
 		return path, func() (io.ReadCloser, error) { return coverForTrack(tagReader, path) }, err
