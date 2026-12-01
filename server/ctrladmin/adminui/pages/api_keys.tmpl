@@ -1,0 +1,32 @@
+{{ component "layout" . }}
+{{ component "layout_user" . }}
+
+{{ component "block" (props .
+    "Icon" "key"
+    "Name" "api keys"
+    "Desc" "keys grant access to your account and do not expire. revoke keys you no longer use"
+) }}
+    {{ if .NewAPIKey }}
+        <p>copy this key now. it will not be shown again</p>
+        <input type="text" readonly value="{{ .NewAPIKey }}" aria-label="new api key" autocomplete="off">
+    {{ end }}
+    <div class="grid grid-cols-[1fr_auto_auto] gap-2 items-center">
+        {{ range .APIKeys }}
+            <div class="ellipsis">{{ .Name }}</div>
+            <div class="text-gray-500">{{ .CreatedAt | date }}</div>
+            <form action="{{ path "/admin/revoke_api_key_do" }}" method="post">
+                <input type="hidden" name="id" value="{{ .ID }}">
+                <input type="submit" value="revoke">
+            </form>
+        {{ else }}
+            <p class="col-span-full text-gray-500">no active api keys</p>
+        {{ end }}
+    </div>
+    <form class="flex flex-col gap-2 items-end" action="{{ path "/admin/create_api_key_do" }}" method="post">
+        <input type="text" name="name" placeholder="key name (e.g. phone)" required>
+        <input type="submit" value="create">
+    </form>
+{{ end }}
+
+{{ end }}
+{{ end }}

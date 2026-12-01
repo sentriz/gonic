@@ -94,6 +94,9 @@ func New(dbc *db.DB, sessDB *gormstore.Store, scanner *scanner.Scanner, podcasts
 	c.Handle("POST /delete_avatar_do", userChain(resp(c.ServeDeleteAvatarDo)))
 	c.Handle("GET /delete_user", userChain(resp(c.ServeDeleteUser)))
 	c.Handle("POST /delete_user_do", userChain(resp(c.ServeDeleteUserDo)))
+	c.Handle("GET /api_keys", userChain(resp(c.ServeAPIKeys)))
+	c.Handle("POST /create_api_key_do", userChain(resp(c.ServeCreateAPIKeyDo)))
+	c.Handle("POST /revoke_api_key_do", userChain(resp(c.ServeRevokeAPIKeyDo)))
 
 	c.Handle("GET /link_lastfm_do", userChain(resp(c.ServeLinkLastFMDo))) // GET since last.fm redirects the browser back here with a token after auth
 	c.Handle("POST /unlink_lastfm_do", userChain(resp(c.ServeUnlinkLastFMDo)))
@@ -262,6 +265,10 @@ func respHandler(templateFS embed.FS, resolvePath func(string) string) func(next
 			}
 
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			if resp.template == "api_keys.tmpl" {
+				w.Header().Set("Cache-Control", "no-store")
+				w.Header().Set("Referrer-Policy", "no-referrer")
+			}
 			if resp.code != 0 {
 				w.WriteHeader(resp.code)
 			}
@@ -306,6 +313,10 @@ type templateData struct {
 
 	// avatar
 	Avatar []byte
+
+	// api keys
+	APIKeys   []*db.APIKey
+	NewAPIKey string
 }
 
 func funcMap() template.FuncMap {

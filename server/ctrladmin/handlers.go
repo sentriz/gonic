@@ -29,6 +29,49 @@ func (c *Controller) ServeLogin(_ *http.Request) *Response {
 	return &Response{template: "login.tmpl"}
 }
 
+func (c *Controller) ServeAPIKeys(r *http.Request) *Response {
+	user := r.Context().Value(CtxUser).(*db.User)
+	data := &templateData{}
+	if err := c.dbc.Where("user_id=?", user.ID).Order("created_at, id").Find(&data.APIKeys).Error; err != nil {
+		return &Response{code: 500, err: fmt.Sprintf("error finding api keys: %v", err)}
+	}
+	return &Response{template: "api_keys.tmpl", data: data}
+}
+
+func (c *Controller) ServeCreateAPIKeyDo(r *http.Request) *Response {
+	name := strings.TrimSpace(r.FormValue("name"))
+	if name == "" {
+		return &Response{redirect: "/admin/api_keys", flashW: []string{"please enter a name for the api key"}}
+	}
+	user := r.Context().Value(CtxUser).(*db.User)
+	key, err := c.dbc.CreateAPIKey(user.ID, name)
+	if err != nil {
+		return &Response{code: 500, err: fmt.Sprintf("error creating api key: %v", err)}
+	}
+	resp := c.ServeAPIKeys(r)
+	if resp.err != "" {
+		return resp
+	}
+	resp.data.NewAPIKey = key
+	return resp
+}
+
+func (c *Controller) ServeRevokeAPIKeyDo(r *http.Request) *Response {
+	id, err := strconv.Atoi(r.FormValue("id"))
+	if err != nil || id <= 0 {
+		return &Response{code: 400, err: "please provide a valid api key id"}
+	}
+	user := r.Context().Value(CtxUser).(*db.User)
+	result := c.dbc.Where("id=? AND user_id=?", id, user.ID).Delete(&db.APIKey{})
+	if result.Error != nil {
+		return &Response{code: 500, err: fmt.Sprintf("error revoking api key: %v", result.Error)}
+	}
+	if result.RowsAffected == 0 {
+		return &Response{code: 404, err: "api key not found"}
+	}
+	return &Response{redirect: "/admin/api_keys", flashN: []string{"api key revoked"}}
+}
+
 func (c *Controller) ServeHome(r *http.Request) *Response {
 	user := r.Context().Value(CtxUser).(*db.User)
 
