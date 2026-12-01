@@ -4,7 +4,7 @@
             <span class="text-gray-500/80 w-4">{{ component "icon" .Props.Icon }}{{ end }}</span>
             <span class="text-gray-900 font-bold">{{ .Props.Name }}</span>
         </div>
-        <hr class="bg-gray-900/30 my-1" />
+        <hr class="border-gray-200 my-1" />
         {{ if .Props.Desc }}
             <div class="font-medium text-gray-500 max-w-[700px]">{{ .Props.Desc }}</div>
         {{ end }}
@@ -74,7 +74,7 @@
             {{ range $flash := .Flashes }}
                 {{ $colour := "bg-green-200 dark:bg-green-900" }}
                 {{ if eq $flash.Type "warning" }}{{ $colour = "bg-red-200 dark:bg-red-900" }}{{ end }}
-                <div class="p-4 shadow-sm {{ $colour }} inline-flex items-center gap-x-3 w-full">
+                <div class="p-4 shadow-xs {{ $colour }} inline-flex items-center gap-x-3 w-full">
                     <span class="text-gray-500/80 w-5">{{ component "icon" "circle-info" }}{{ end }}</span>
                     <span>{{ $flash.Message }}</span>
                 </div>
