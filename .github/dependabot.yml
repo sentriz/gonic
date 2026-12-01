@@ -8,11 +8,14 @@ updates:
     directory: /
     multi-ecosystem-group: all
     patterns: ["*"]
+    labels: [dependencies]
   - package-ecosystem: github-actions
     directory: /
     multi-ecosystem-group: all
     patterns: ["*"]
+    labels: [dependencies]
   - package-ecosystem: gomod
     directory: /
     multi-ecosystem-group: all
     patterns: ["*"]
+    labels: [dependencies]
