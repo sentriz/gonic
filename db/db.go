@@ -1,6 +1,8 @@
 package db
 
 import (
+	"crypto/rand"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"log"
@@ -166,6 +168,31 @@ func (db *DB) GetUserByName(name string) (*User, error) {
 		Where("name=?", name).
 		First(&user).
 		Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &user, nil
+}
+
+func (db *DB) CreateAPIKey(userID int, name string) (string, error) {
+	key := rand.Text()
+	record := APIKey{UserID: userID, Name: name, Hash: fmt.Sprintf("%x", sha256.Sum256([]byte(key)))}
+	if err := db.Create(&record).Error; err != nil {
+		return "", err
+	}
+	return key, nil
+}
+
+// GetUserByAPIKey returns nil if the key is invalid or revoked.
+func (db *DB) GetUserByAPIKey(key string) (*User, error) {
+	var user User
+	err := db.
+		Joins("JOIN api_keys ON api_keys.user_id=users.id").
+		Where("api_keys.hash=?", fmt.Sprintf("%x", sha256.Sum256([]byte(key)))).
+		First(&user).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
@@ -374,6 +401,14 @@ type User struct {
 	ListenBrainzToken string `sql:"default: null" json:"-"`
 	IsAdmin           bool   `sql:"default: null"`
 	Avatar            []byte `sql:"default: null"`
+}
+
+type APIKey struct {
+	ID        int `gorm:"primary_key"`
+	CreatedAt time.Time
+	UserID    int    `gorm:"not null; index" sql:"type:int REFERENCES users(id) ON DELETE CASCADE"`
+	Name      string `gorm:"not null"`
+	Hash      string `gorm:"not null; unique_index" json:"-"`
 }
 
 type Setting struct {
