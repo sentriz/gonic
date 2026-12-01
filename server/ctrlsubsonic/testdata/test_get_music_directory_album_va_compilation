@@ -58,15 +58,15 @@
           "id": "tr-12",
           "album": "comp",
           "albumId": "al-17",
-          "artist": "artist-y",
-          "artistId": "ar-21",
+          "artist": "artist-b",
+          "artistId": "ar-17",
           "artists": [
             {
-              "id": "ar-21",
-              "name": "artist-y"
+              "id": "ar-17",
+              "name": "artist-b"
             }
           ],
-          "displayArtist": "artist-y",
+          "displayArtist": "artist-b",
           "albumArtists": [],
           "displayAlbumArtist": "",
           "contributors": [],
