@@ -1,7 +1,7 @@
 @tailwind base;
 
 :root {
-  /* Text */
+  --color-white: 255 255 255;
   --color-gray-50: 249 250 251;
   --color-gray-100: 243 244 246;
   --color-gray-200: 229 231 235;
@@ -12,47 +12,21 @@
   --color-gray-700: 55 65 81;
   --color-gray-800: 31 41 55;
   --color-gray-900: 17 24 39;
-  --color-gray-950: 3 7 18;
-
-  /* Surfaces */
-  --color-surface-50: 249 250 251;
-  --color-surface-100: 243 244 246;
-  --color-surface-800: 31 41 55;
-  --color-surface-900: 17 24 39;
-
-  /* Borders */
-  --color-border-300: 209 213 219;
-  --color-border-400: 156 163 175;
-  --color-border-600: 75 85 99;
-  --color-border-700: 55 65 81;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    /* Text */
-    --color-gray-50: 249 250 251;
-    --color-gray-100: 243 244 245;
-    --color-gray-200: 217 214 209;
-    --color-gray-300: 175 169 158;
-    --color-gray-400: 175 169 158;
-    --color-gray-500: 175 169 158;
-    --color-gray-600: 107 114 128;
-    --color-gray-700: 175 169 158;
-    --color-gray-800: 217 214 209;
-    --color-gray-900: 225 223 219;
-    --color-gray-950: 249 250 251;
-
-    /* Surfaces */
-    --color-surface-50: 25 33 44;
-    --color-surface-100: 25 33 44;
-    --color-surface-800: 25 33 44;
-    --color-surface-900: 14 19 31;
-
-    /* Borders */
-    --color-border-300: 54 59 61;
-    --color-border-400: 54 59 61;
-    --color-border-600: 54 59 61;
-    --color-border-700: 118 109 97;
+    --color-white: 17 24 39;
+    --color-gray-50: 31 41 55;
+    --color-gray-100: 55 65 81;
+    --color-gray-200: 75 85 99;
+    --color-gray-300: 75 85 99;
+    --color-gray-400: 107 114 128;
+    --color-gray-500: 156 163 175;
+    --color-gray-600: 209 213 219;
+    --color-gray-700: 209 213 219;
+    --color-gray-800: 229 231 235;
+    --color-gray-900: 243 244 246;
   }
 }
 
@@ -77,7 +51,7 @@ a {
 
 input[type],
 select {
-  @apply h-6 px-2 leading-[1.5] w-full min-w-[3rem] md:min-w-[8rem] box-border bg-white text-gray-600 dark:bg-surface-800 dark:text-gray-200 shadow-none border-0 outline outline-1 outline-gray-400/50 dark:outline-gray-600/50 cursor-pointer overflow-hidden whitespace-nowrap text-ellipsis;
+  @apply h-6 px-2 leading-[1.5] w-full min-w-[3rem] md:min-w-[8rem] box-border bg-white text-gray-600 shadow-none border-0 outline outline-1 outline-gray-400/50 cursor-pointer overflow-hidden whitespace-nowrap text-ellipsis;
 }
 
 input[type="button"],

@@ -1,12 +1,12 @@
 {{ define "block" }}
-    <div class="border-b-2 border-r-2 border-gray-300/80 bg-gray-50 dark:border-border-700 dark:bg-surface-800 p-4">
+    <div class="border-b-2 border-r-2 border-gray-300/80 bg-gray-50 p-4">
         <div class="inline-flex items-center gap-x-3">
             <span class="text-gray-500/80 w-4">{{ component "icon" .Props.Icon }}{{ end }}</span>
-            <span class="text-gray-900 dark:text-gray-100 font-bold">{{ .Props.Name }}</span>
+            <span class="text-gray-900 font-bold">{{ .Props.Name }}</span>
         </div>
-        <hr class="bg-gray-900/30 dark:border-[#363b3d] my-1" />
+        <hr class="bg-gray-900/30 my-1" />
         {{ if .Props.Desc }}
-            <div class="font-medium text-gray-500 dark:text-gray-400 max-w-[700px]">{{ .Props.Desc }}</div>
+            <div class="font-medium text-gray-500 max-w-[700px]">{{ .Props.Desc }}</div>
         {{ end }}
         <div class="mt-3 max-w-[700px] ml-auto space-y-2 text-right">
             {{ slot }}
@@ -63,19 +63,19 @@
         <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
         <script src="{{ path "/admin/static/main.js" }}" defer></script>
     </head>
-    <body class="min-h-screen font-mono leading-4 text-base bg-white dark:bg-surface-900 text-gray-800 dark:text-gray-200">
+    <body class="font-mono leading-4 text-base bg-white text-gray-800">
         <div class="container mx-auto min-w-min space-y-5 p-5">
             <div class="border-b-2 border-gray-300">
                 <a href="{{ path "/admin/home" }}">
-                    <img class="mx-auto w-96 dark:hidden" src="{{ path "/admin/static/gonic.png" }}">
-                    <img class="mx-auto w-96 hidden dark:block" src="{{ path "/admin/static/gonic-dark.png" }}">
+                    <img class="mx-auto w-[400px] dark:hidden" src="{{ path "/admin/static/gonic.png" }}">
+                    <img class="mx-auto w-[400px] hidden dark:block" src="{{ path "/admin/static/gonic-dark.png" }}">
                 </a>
             </div>
             {{ range $flash := .Flashes }}
-                {{ $colour := "bg-green-200 text-gray-800 dark:bg-green-800 dark:text-green-100" }}
-                {{ if eq $flash.Type "warning" }}{{ $colour = "bg-pink-200 text-red-900 dark:bg-[#530909] dark:text-white" }}{{ end }}
+                {{ $colour := "bg-green-200 dark:bg-green-900" }}
+                {{ if eq $flash.Type "warning" }}{{ $colour = "bg-red-200 dark:bg-red-900" }}{{ end }}
                 <div class="p-4 shadow-sm {{ $colour }} inline-flex items-center gap-x-3 w-full">
-                    <span class="w-5 text-current">{{ component "icon" "circle-info" }}{{ end }}</span>
+                    <span class="text-gray-500/80 w-5">{{ component "icon" "circle-info" }}{{ end }}</span>
                     <span>{{ $flash.Message }}</span>
                 </div>
             {{ end }}
