@@ -24,12 +24,25 @@
 - support for the [album-artist](https://mkoby.com/2007/02/18/artist-versus-album-artist/) tag, to not clutter your artist list with compilation album appearances
 - written in [go](https://golang.org/), so lightweight and suitable for a raspberry pi, etc. (see ARM images below)
 - newer salt and token auth
+- [opensubsonic api key authentication](https://opensubsonic.github.io/docs/extensions/apikeyauth/)
 - tested on [airsonic-refix](https://github.com/tamland/airsonic-refix), [amperfy](https://github.com/BLeeEZ/amperfy), [symfonium](https://symfonium.app), [dsub](https://f-droid.org/en/packages/github.daneren2005.dsub/), [jamstash](https://github.com/sqrlmstr5000/Jamstash), [music-assistant](https://www.music-assistant.io/), [subsonic.el](https://git.sr.ht/~amk/subsonic.el), [sublime music](https://github.com/sublime-music/sublime-music), [soundwaves](https://apps.apple.com/us/app/soundwaves/id736139596), [stmp](https://github.com/wildeyedskies/stmp), [termsonic](https://git.sixfoisneuf.fr/termsonic/), [tempus](https://github.com/eddyizm/tempus/), [strawberry](https://www.strawberrymusicplayer.org/), [rufin](https://github.com/rufin-app/rufin), and [ultrasonic](https://gitlab.com/ultrasonic/ultrasonic)
 
 ## installation
 
 the default login is **admin**/**admin**.  
 password can then be changed from the web interface
+
+### api key authentication
+
+log into the web interface and select **manage your api keys** to create named keys,
+view active keys, or revoke them. copy each new key when it is created; only its
+hash is stored, so it cannot be displayed again. keys do not expire and grant the
+same access as your account.
+
+clients can authenticate with `apiKey=<key>` instead of `u` and `p` (or `t` and
+`s`). do not combine an api key with any of those parameters, including `u`.
+the usual `c` client parameter is still required. use HTTPS to protect keys in
+transit. password and salt/token authentication remain supported.
 
 ### ...from source
 

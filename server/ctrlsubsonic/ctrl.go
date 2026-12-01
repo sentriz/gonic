@@ -222,7 +222,7 @@ func withParams(next http.Handler) http.Handler {
 
 func withRequiredParams(next http.Handler) http.Handler {
 	requiredParameters := []string{
-		"u", "c",
+		"c",
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		params := r.Context().Value(CtxParams).(params.Params)
@@ -240,41 +240,82 @@ func withUser(dbc *db.DB) handlerutil.Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			params := r.Context().Value(CtxParams).(params.Params)
-			// ignoring errors here, a middleware has already ensured they exist
-			username, _ := params.Get("u")
-			password, _ := params.Get("p")
-			token, _ := params.Get("t")
-			salt, _ := params.Get("s")
+			apiKey, apiKeyErr := params.Get("apiKey")
+			username, usernameErr := params.Get("u")
+			password, passwordErr := params.Get("p")
+			token, tokenErr := params.Get("t")
+			salt, saltErr := params.Get("s")
 
-			passwordAuth := token == "" && salt == ""
-			tokenAuth := password == ""
-			if tokenAuth == passwordAuth {
-				_ = writeResp(w, r, spec.NewError(10,
-					"please provide `t` and `s`, or just `p`"))
+			// API Key authentication - https://opensubsonic.github.io/docs/extensions/apikeyauth/
+			if apiKeyErr == nil {
+				if usernameErr == nil || passwordErr == nil || tokenErr == nil || saltErr == nil {
+					_ = writeResp(w, r, spec.NewError(43, "Multiple conflicting authentication mechanisms provided"))
+					return
+				}
+
+				user, err := dbc.GetUserByAPIKey(apiKey)
+				if err != nil {
+					_ = writeResp(w, r, spec.NewError(0, "error finding user: %v", err))
+					return
+				}
+				if user == nil {
+					_ = writeResp(w, r, spec.NewError(44, "Invalid API key"))
+					return
+				}
+
+				ctx := context.WithValue(r.Context(), CtxUser, user)
+				next.ServeHTTP(w, r.WithContext(ctx))
 				return
 			}
+
+			if usernameErr != nil {
+				_ = writeResp(w, r, spec.NewError(10, "Please provide a `u` parameter"))
+				return
+			}
+
+			if passwordErr != nil && tokenErr != nil && saltErr != nil {
+				_ = writeResp(w, r, spec.NewError(10, "Please provide either a `p` or a `t` and `s` parameters"))
+				return
+			}
+			if passwordErr == nil && (tokenErr == nil || saltErr == nil) {
+				_ = writeResp(w, r, spec.NewError(43, "Multiple conflicting authentication mechanisms provided"))
+				return
+			}
+			if (tokenErr == nil) != (saltErr == nil) {
+				_ = writeResp(w, r, spec.NewError(10, "Both `t` and `s` must be provided at the same time"))
+				return
+			}
+
 			user, err := dbc.GetUserByName(username)
 			if err != nil {
 				_ = writeResp(w, r, spec.NewError(0, "error finding user: %v", err))
 				return
 			}
 			if user == nil {
-				_ = writeResp(w, r, spec.NewError(40,
-					"invalid username %q", username))
+				_ = writeResp(w, r, spec.NewError(40, "Invalid username %q", username))
 				return
 			}
-			var credsOk bool
-			if tokenAuth {
-				credsOk = checkCredsToken(user.Password, token, salt)
-			} else {
-				credsOk = checkCredsBasic(user.Password, password)
+
+			// Token authentication - https://opensubsonic.github.io/docs/api-reference/#token-md5
+			if tokenErr == nil {
+				if checkCredsToken(user.Password, token, salt) {
+					withUser := context.WithValue(r.Context(), CtxUser, user)
+					next.ServeHTTP(w, r.WithContext(withUser))
+					return
+				}
 			}
-			if !credsOk {
-				_ = writeResp(w, r, spec.NewError(40, "invalid password"))
-				return
+
+			// Legacy password authentication, deprecated
+			if passwordErr == nil {
+				if checkCredsBasic(user.Password, password) {
+					withUser := context.WithValue(r.Context(), CtxUser, user)
+					next.ServeHTTP(w, r.WithContext(withUser))
+					return
+				}
 			}
-			withUser := context.WithValue(r.Context(), CtxUser, user)
-			next.ServeHTTP(w, r.WithContext(withUser))
+
+			_ = writeResp(w, r, spec.NewError(40, "authentication error"))
+			return
 		})
 	}
 }
