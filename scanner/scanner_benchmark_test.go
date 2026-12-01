@@ -2,6 +2,7 @@ package scanner_test
 
 import (
 	"fmt"
+	"path/filepath"
 	"testing"
 
 	"go.senan.xyz/gonic/mockfs"
@@ -27,6 +28,19 @@ func BenchmarkScanFull(b *testing.B) {
 			m.AddItemsPrefix(fmt.Sprintf("t-%d", i))
 		}
 		b.StartTimer()
+		m.ScanAndClean()
+	}
+}
+
+func BenchmarkScanIncrementalManyAlbums(b *testing.B) {
+	m := mockfs.New(b)
+	for i := range 1000 {
+		path := filepath.Join("artist", fmt.Sprintf("album-%04d", i), "track.flac")
+		m.SetTrack(path, func(info *mockfs.TagInfo) {})
+	}
+	m.ScanAndClean()
+
+	for b.Loop() {
 		m.ScanAndClean()
 	}
 }
