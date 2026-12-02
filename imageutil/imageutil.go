@@ -20,9 +20,17 @@ func DecodeLimit(r io.Reader, maxPixels int) (image.Image, error) {
 	if err != nil {
 		return nil, fmt.Errorf("decode image config: %w", err)
 	}
+
+	if cfg.Width <= 0 || cfg.Height <= 0 {
+		return nil, fmt.Errorf("invalid dimensions: %dx%d", cfg.Width, cfg.Height)
+	}
+	if int64(cfg.Width) > int64(maxPixels)/int64(cfg.Height) { // detect integer overflow for pixel count
+		return nil, fmt.Errorf("image too large: %dx%d", cfg.Width, cfg.Height)
+	}
 	if int64(cfg.Width)*int64(cfg.Height) > int64(maxPixels) {
 		return nil, fmt.Errorf("image too large: %dx%d", cfg.Width, cfg.Height)
 	}
+
 	img, _, err := image.Decode(io.MultiReader(&header, r))
 	if err != nil {
 		return nil, fmt.Errorf("decode image: %w", err)
