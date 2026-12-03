@@ -2,6 +2,9 @@ package adminui
 
 import "embed"
 
+// TemplatesFS contains html/template templates. Pages pair layout_start/layout_end
+// around their content, and block_start/block_body/block_end around each section.
+//
 //go:embed components.tmpl pages/*.tmpl
 var TemplatesFS embed.FS
 

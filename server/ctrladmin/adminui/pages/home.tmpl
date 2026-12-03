@@ -1,11 +1,12 @@
 {{ template "layout_start" . }}
 {{ template "layout_user" . }}
 
-{{ component "block" (props .
+{{ template "block_start" (props .
     "Icon" "chart-pie"
     "Name" "stats"
     "Desc" "total items found in all watched folders"
 ) }}
+{{ template "block_body" . }}
     <div class="grid grid-cols-[auto_min-content] gap-2 gap-x-5 text-right">
         <div class="text-gray-500">folders</div>
         <div class="font-bold">{{ .Stats.Folders }}</div>
@@ -22,13 +23,14 @@
         <div class="text-gray-500">podcasts</div>
         <div class="font-bold">{{ .Stats.Podcasts }}</div>
     </div>
-{{ end }}
+{{ template "block_end" . }}
 
-{{ component "block" (props .
+{{ template "block_start" (props .
     "Icon" "users"
     "Name" "user management"
     "Desc" "manage user accounts for subsonic api and web interface access"
 ) }}
+{{ template "block_body" . }}
 <div class="grid grid-cols-[repeat(3,auto)_max-content] md:grid-cols-[auto_repeat(5,min-content)] gap-2 gap-x-5 items-center text-right">
     {{ range $user := .AllUsers }}
         <div class="col-span-3 md:col-auto ellipsis">{{ $user.Name }}</div>
@@ -46,12 +48,13 @@
         <div class="col-span-full">{{ template "link" (props . "To" (path "/admin/create_user") "Text" "create new") }}</div>
     {{ end }}
 </div>
-{{ end }}
+{{ template "block_end" . }}
 
-{{ component "block" (props .
+{{ template "block_start" (props .
     "Icon" "folder-tree"
     "Name" "recent folders"
 ) }}
+{{ template "block_body" . }}
     <div class="grid grid-cols-[1fr,auto] gap-x-3 gap-y-2 items-center justify-items-end">
         {{ if eq (len .RecentFolders) 0 }}
             <div class="col-span-full text-gray-500">no folders yet</div>
@@ -77,13 +80,14 @@
         {{ end }}
         {{ if .IsScanning }}<p class="text-green-500 col-span-full">scan in progress...</p>{{ end }}
     </div>
-{{ end }}
+{{ template "block_end" . }}
 
-{{ component "block" (props .
+{{ template "block_start" (props .
     "Icon" "music"
     "Name" "transcoding"
-    "Desc" "profiles applied when streaming, via both the <span class=\"italic text-gray-800\">stream</span> endpoint and the opensubsonic <a class='text-blue-500' href='https://opensubsonic.github.io/docs/extensions/transcoding/' target='_blank' rel='noopener noreferrer'>transcoding extension</a>. with stream, clients adjust the bitrate via the <span class=\"italic text-gray-800\">maxBitRate</span> param. with the extension, bitrate is negotiated from the client's capabilities"
 ) }}
+    <div class="font-medium text-gray-500 max-w-[700px]">profiles applied when streaming, via both the <span class="italic text-gray-800">stream</span> endpoint and the opensubsonic <a class='text-blue-500' href='https://opensubsonic.github.io/docs/extensions/transcoding/' target='_blank' rel='noopener noreferrer'>transcoding extension</a>. with stream, clients adjust the bitrate via the <span class="italic text-gray-800">maxBitRate</span> param. with the extension, bitrate is negotiated from the client's capabilities</div>
+{{ template "block_body" . }}
     <div class="text-left">
         <div class="text-gray-900 font-bold">override per format</div>
         <div class="font-medium text-gray-500">one per format. with stream, picked by the client's <span class="italic text-gray-800">format</span> param, topmost being the fallback when no format is specified. with the extension, picked by the negotiated format</div>
@@ -125,13 +129,14 @@
         <input type="submit" value="save">
         </form>
     </div>
-{{ end }}
+{{ template "block_end" . }}
 
-{{ component "block" (props .
+{{ template "block_start" (props .
     "Icon" "lastfm"
     "Name" "last.fm"
     "Desc" "scrobble to last.fm on a per user basis. adding an api key will also help gonic get rich artist info and images for subsonic clients"
 ) }}
+{{ template "block_body" . }}
     <div class="flex flex-col gap-2 items-end">
     {{ if .CurrentLastFMAPIKey }}
         {{ if .User.LastFMSession }}
@@ -155,13 +160,14 @@
         <p>{{ template "link" (props . "To" (path "/admin/update_lastfm_api_key") "Text" "update settings") }}</p>
     {{ end }}
     </div>
-{{ end }}
+{{ template "block_end" . }}
 
-{{ component "block" (props .
+{{ template "block_start" (props .
     "Icon" "brain"
     "Name" "listenbrainz"
     "Desc" "scrobble to listenbrainz and compatible sites on a per user basis"
 ) }}
+{{ template "block_body" . }}
     <div class="grid grid-cols-[1fr_1fr_auto] gap-2 items-center justify-items-end">
     {{ if .User.ListenBrainzToken }}
         <p class="text-gray-500 col-span-full">current status <span class="font-bold text-green-500">linked</span></p>
@@ -177,14 +183,15 @@
         </form>
     {{ end }}
     </div>
-{{ end }}
+{{ template "block_end" . }}
 
 {{ if .User.IsAdmin }}
-{{ component "block" (props .
+{{ template "block_start" (props .
     "Icon" "rss"
     "Name" "podcasts"
     "Desc" "you can add podcasts rss feeds here"
 ) }}
+{{ template "block_body" . }}
     <div class="grid grid-cols-[auto_auto_min-content] md:grid-cols-[5fr_3fr_auto_auto] gap-2 items-center justify-items-end">
         {{ range $pref := .Podcasts }}
             <div class="ellipsis">{{ $pref.Title }}</div>
@@ -206,15 +213,16 @@
             <input type="submit" value="add new">
         </form>
     </div>
-{{ end }}
+{{ template "block_end" . }}
 {{ end }}
 
 {{ if .User.IsAdmin }}
-{{ component "block" (props .
+{{ template "block_start" (props .
     "Icon" "rss"
     "Name" "internet radio stations"
     "Desc" "you can add and update internet radio stations here"
 ) }}
+{{ template "block_body" . }}
     <div class="grid grid-cols-[1fr_1fr_min-content_min-content] md:grid-cols-[1fr_1fr_1fr_auto_auto] gap-2 items-center justify-items-end">
         {{ range $pref := .InternetRadioStations }}
             <form class="contents" action="{{ printf "/admin/update_internet_radio_station_do?id=%d" $pref.ID | path }}" method="post">
@@ -234,7 +242,7 @@
         <input class="col-auto md:col-span-2" type="submit" value="add">
         </form>
     </div>
-{{ end }}
+{{ template "block_end" . }}
 {{ end }}
 
 {{ template "layout_end" . }}

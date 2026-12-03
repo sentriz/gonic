@@ -1,4 +1,4 @@
-{{ define "block" }}
+{{ define "block_start" }}
     <div class="border-b-2 border-r-2 border-gray-300/80 bg-gray-50 p-4">
         <div class="inline-flex items-center gap-x-3">
             <span class="text-gray-500/80 w-4">{{ template "icon" .Props.Icon }}</span>
@@ -8,8 +8,13 @@
         {{ if .Props.Desc }}
             <div class="font-medium text-gray-500 max-w-[700px]">{{ .Props.Desc }}</div>
         {{ end }}
+{{ end }}
+
+{{ define "block_body" }}
         <div class="mt-3 max-w-[700px] ml-auto space-y-2 text-right">
-            {{ slot }}
+{{ end }}
+
+{{ define "block_end" }}
         </div>
     </div>
 {{ end }}

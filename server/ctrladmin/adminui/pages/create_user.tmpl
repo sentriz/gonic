@@ -1,16 +1,17 @@
 {{ template "layout_start" . }}
 {{ template "layout_user" . }}
 
-{{ component "block" (props .
+{{ template "block_start" (props .
     "Icon" "user"
     "Name" "creating new user"
 ) }}
+{{ template "block_body" . }}
     <form class="flex flex-col gap-2 items-end" action="{{ path "/admin/create_user_do" }}" method="post">
         <input type="text" id="username" name="username" placeholder="username">
         <input type="password" id="password_one" name="password_one" placeholder="password">
         <input type="password" id="password_two" name="password_two" placeholder="verify password">
         <input type="submit" value="create">
     </form>
-{{ end }}
+{{ template "block_end" . }}
 
 {{ template "layout_end" . }}
