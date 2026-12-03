@@ -1,5 +1,5 @@
 {{ component "layout" . }}
-{{ component "layout_user" . }}
+{{ template "layout_user" . }}
 
 {{ component "block" (props .
     "Icon" "user"
@@ -11,5 +11,4 @@
     </form>
 {{ end }}
 
-{{ end }}
 {{ end }}
