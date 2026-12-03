@@ -15,20 +15,20 @@
 {{ end }}
 
 {{ define "link" }}
-    <a class="text-blue-500" href="{{ .Props.To }}">{{ slot }}<span class="hidden md:inline">&#8230;</span></a>
+    <a class="text-blue-500" href="{{ .Props.To }}">{{ .Props.Text }}<span class="hidden md:inline">&#8230;</span></a>
 {{ end }}
 
 {{ define "ext_link" }}
-    <a class="text-blue-500" href="{{ .Props.To }}" target="_blank" rel="noopener noreferrer">{{ slot }}</a>
+    <a class="text-blue-500" href="{{ .Props.To }}" target="_blank" rel="noopener noreferrer">{{ .Props.Text }}</a>
 {{ end }}
 
 {{ define "layout_user" }}
     <div class="px-4 text-gray-500 text-right whitespace-nowrap">
         welcome {{ .User.Name }}
         &#124;
-        {{ component "link" (props . "To" (path "/admin/home")) }}home{{ end }}
+        {{ template "link" (props . "To" (path "/admin/home") "Text" "home") }}
         &#124;
-        {{ component "link" (props . "To" (path "/admin/logout")) }}logout{{ end }}
+        {{ template "link" (props . "To" (path "/admin/logout") "Text" "logout") }}
     </div>
     {{ slot }}
 {{ end }}
@@ -84,7 +84,7 @@
                 <span class="text-gray-500">v{{ .Version }}</span>
                 senan kelly, 2020
                 <span class="text-gray-500">&#124;</span>
-                {{ component "ext_link" (props . "To" "https://github.com/sentriz/gonic") }}github{{ end }}
+                {{ template "ext_link" (props . "To" "https://github.com/sentriz/gonic" "Text" "github") }}
             </div>
         </div>
     </body>
