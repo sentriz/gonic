@@ -1,7 +1,7 @@
 {{ define "block" }}
     <div class="border-b-2 border-r-2 border-gray-300/80 bg-gray-50 p-4">
         <div class="inline-flex items-center gap-x-3">
-            <span class="text-gray-500/80 w-4">{{ component "icon" .Props.Icon }}{{ end }}</span>
+            <span class="text-gray-500/80 w-4">{{ template "icon" .Props.Icon }}</span>
             <span class="text-gray-900 font-bold">{{ .Props.Name }}</span>
         </div>
         <hr class="border-gray-200 my-1" />
@@ -75,7 +75,7 @@
                 {{ $colour := "bg-green-200 dark:bg-green-900" }}
                 {{ if eq $flash.Type "warning" }}{{ $colour = "bg-red-200 dark:bg-red-900" }}{{ end }}
                 <div class="p-4 shadow-xs {{ $colour }} inline-flex items-center gap-x-3 w-full">
-                    <span class="text-gray-500/80 w-5">{{ component "icon" "circle-info" }}{{ end }}</span>
+                    <span class="text-gray-500/80 w-5">{{ template "icon" "circle-info" }}</span>
                     <span>{{ $flash.Message }}</span>
                 </div>
             {{ end }}
