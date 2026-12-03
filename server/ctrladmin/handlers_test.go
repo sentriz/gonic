@@ -75,6 +75,7 @@ func TestAdminTemplates(t *testing.T) {
 			require.Contains(t, body, `href="https://github.com/sentriz/gonic"`)
 			require.Contains(t, body, "flash &lt;script&gt;")
 			require.NotContains(t, body, "<script>")
+			requireAdminTemplateStructure(t, body)
 			for _, text := range tc.contains {
 				require.Contains(t, body, text)
 			}
@@ -165,6 +166,7 @@ func TestAdminHomeTemplateStates(t *testing.T) {
 			for _, text := range tc.absent {
 				require.NotContains(t, body, text)
 			}
+			requireAdminTemplateStructure(t, body)
 		})
 	}
 }
@@ -246,6 +248,29 @@ func TestAdminTemplateExecutionErrors(t *testing.T) {
 			require.Equal(t, 1, strings.Count(page.Body.String(), "<!doctype html>"))
 		})
 	}
+}
+
+func requireAdminTemplateStructure(t *testing.T, body string) {
+	t.Helper()
+
+	var stack []string
+	tokens := html.NewTokenizer(strings.NewReader(body))
+	for tokens.Next() != html.ErrorToken {
+		token := tokens.Token()
+		switch token.Data {
+		case "html", "body", "div", "form":
+			switch token.Type {
+			case html.StartTagToken:
+				stack = append(stack, token.Data)
+			case html.EndTagToken:
+				require.NotEmpty(t, stack, "unexpected closing tag %s", token.Data)
+				require.Equal(t, stack[len(stack)-1], token.Data, "misnested wrapper")
+				stack = stack[:len(stack)-1]
+			}
+		}
+	}
+	require.ErrorIs(t, tokens.Err(), io.EOF)
+	require.Empty(t, stack, "unclosed wrappers")
 }
 
 func TestUpdateLastFMLanguage(t *testing.T) {
