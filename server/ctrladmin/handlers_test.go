@@ -212,6 +212,42 @@ func TestAdminRadioTemplateAttributeEscaping(t *testing.T) {
 	require.Equal(t, want, got)
 }
 
+func TestAdminTemplateExecutionErrors(t *testing.T) {
+	t.Parallel()
+
+	render := respHandler(adminui.TemplatesFS, func(path string) string { return path })
+	for _, tc := range []struct {
+		name, template, message string
+	}{
+		{"missing template", "missing.tmpl", "missing.tmpl"},
+		{"missing page data", "change_username.tmpl", "SelectedUser.Name"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			req := httptest.NewRequest(http.MethodGet, "/admin/test", nil)
+			req = req.WithContext(context.WithValue(req.Context(), CtxUser, &db.User{Name: "listener"}))
+			page := httptest.NewRecorder()
+			render(func(*http.Request) *Response {
+				return &Response{template: tc.template}
+			}).ServeHTTP(page, req)
+
+			require.Equal(t, http.StatusInternalServerError, page.Code)
+			require.Contains(t, page.Body.String(), "executing template:")
+			require.Contains(t, page.Body.String(), tc.message)
+			require.NotContains(t, page.Body.String(), "<!doctype html>")
+
+			page = httptest.NewRecorder()
+			render(func(*http.Request) *Response {
+				return &Response{template: "login.tmpl"}
+			}).ServeHTTP(page, req)
+			require.Equal(t, http.StatusOK, page.Code, page.Body.String())
+			require.NotContains(t, page.Body.String(), "executing template:")
+			require.Equal(t, 1, strings.Count(page.Body.String(), "<!doctype html>"))
+		})
+	}
+}
+
 func TestUpdateLastFMLanguage(t *testing.T) {
 	t.Parallel()
 
