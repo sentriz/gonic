@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
 	"go.senan.xyz/gonic/db"
 	"go.senan.xyz/gonic/deps"
 	"go.senan.xyz/gonic/infocache/albuminfocache"
@@ -18,7 +19,73 @@ import (
 	"go.senan.xyz/gonic/lastfm"
 	"go.senan.xyz/gonic/lastfm/mockclient"
 	"go.senan.xyz/gonic/server/ctrladmin/adminui"
+	"go.senan.xyz/gonic/transcode"
 )
+
+func TestAdminTemplates(t *testing.T) {
+	t.Parallel()
+
+	render := respHandler(adminui.TemplatesFS, func(path string) string { return "/music" + path })
+	for _, tc := range []struct {
+		page     string
+		admin    bool
+		contains []string
+	}{
+		{"login", false, []string{`action="/music/admin/login_do"`}},
+		{"not_found", false, []string{"page not found"}},
+		{"change_avatar", false, []string{`src="data:image/jpg;base64,YXZhdGFy"`, `action="/music/admin/change_avatar_do?user=listener"`}},
+		{"change_password", false, []string{`action="/music/admin/change_password_do?user=listener"`}},
+		{"change_username", false, []string{`action="/music/admin/change_username_do?user=listener"`}},
+		{"create_user", true, []string{`action="/music/admin/create_user_do"`}},
+		{"delete_user", true, []string{`action="/music/admin/delete_user_do?user=listener"`}},
+		{"update_lastfm_api_key", true, []string{`action="/music/admin/update_lastfm_api_key_do"`, `value="api-key"`, `href='https://www.last.fm/api/account/create'`}},
+		{"home", false, []string{`href="/music/admin/change_username?user=listener"`, "test codec", "client &lt;script&gt;", "api_key=api-key", `<span class="italic text-gray-800">stream</span>`}},
+		{"home", true, []string{`action="/music/admin/add_podcast_do"`, "test podcast", `value="test station"`, `href="/music/admin/create_user"`}},
+	} {
+		t.Run(fmt.Sprintf("%s/admin=%t", tc.page, tc.admin), func(t *testing.T) {
+			t.Parallel()
+
+			data := &templateData{
+				SelectedUser:               &db.User{Name: "listener", Avatar: []byte("avatar")},
+				AllUsers:                   []*db.User{{Name: "listener"}},
+				CurrentLastFMAPIKey:        "api-key",
+				RequestRoot:                "https://example.com",
+				Flashes:                    []any{Flash{Message: "flash <script>", Type: FlashWarning}},
+				TranscodePreferences:       []*db.TranscodePreference{{Client: "client <script>", Profile: "test"}},
+				TranscodeFormatPreferences: []*db.TranscodeFormatPreference{{Profile: "test"}},
+				TranscodeProfiles:          map[string]transcode.Profile{"test": transcode.NewProfile(transcode.Codec{Name: "test codec"}, 0, "")},
+				Podcasts:                   []*db.Podcast{{Title: "test podcast"}},
+				InternetRadioStations:      []*db.InternetRadioStation{{Name: "test station"}},
+			}
+			req := httptest.NewRequest(http.MethodGet, "/admin/"+tc.page, nil)
+			req = req.WithContext(context.WithValue(req.Context(), CtxUser, &db.User{Name: "user <script>", IsAdmin: tc.admin}))
+			page := httptest.NewRecorder()
+			render(func(*http.Request) *Response {
+				return &Response{template: tc.page + ".tmpl", data: data}
+			}).ServeHTTP(page, req)
+
+			require.Equal(t, http.StatusOK, page.Code, page.Body.String())
+			require.Equal(t, "text/html; charset=utf-8", page.Header().Get("Content-Type"))
+			body := page.Body.String()
+			require.Equal(t, 1, strings.Count(body, "<!doctype html>"))
+			require.Equal(t, 1, strings.Count(body, "</html>"))
+			require.Contains(t, body, `href="/music/admin/static/style.css?v=`)
+			require.Contains(t, body, `href="https://github.com/sentriz/gonic"`)
+			require.Contains(t, body, "flash &lt;script&gt;")
+			require.NotContains(t, body, "<script>")
+			for _, text := range tc.contains {
+				require.Contains(t, body, text)
+			}
+			if tc.page != "login" && tc.page != "not_found" {
+				require.Contains(t, body, "welcome user &lt;script&gt;")
+				require.Contains(t, body, `href="/music/admin/logout"`)
+			}
+			if tc.page == "home" && !tc.admin {
+				require.NotContains(t, body, `action="/music/admin/add_podcast_do"`)
+			}
+		})
+	}
+}
 
 func TestUpdateLastFMLanguage(t *testing.T) {
 	t.Parallel()
