@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html/template"
 	"log"
 	"net/http"
 	"net/url"
@@ -18,7 +19,6 @@ import (
 
 	"github.com/dustin/go-humanize"
 	"github.com/gorilla/sessions"
-	"github.com/philippta/go-template/html/template"
 	"github.com/sentriz/gormstore"
 
 	"go.senan.xyz/gonic"
