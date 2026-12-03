@@ -3,6 +3,7 @@ package ctrladmin
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -11,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"golang.org/x/net/html"
 
 	"go.senan.xyz/gonic/db"
 	"go.senan.xyz/gonic/deps"
@@ -165,6 +167,49 @@ func TestAdminHomeTemplateStates(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestAdminRadioTemplateAttributeEscaping(t *testing.T) {
+	t.Parallel()
+
+	station := &db.InternetRadioStation{
+		Name:        `radio "quoted" & <tag>`,
+		StreamURL:   `https://example.com/stream?a="one"&b=<two>`,
+		HomepageURL: `https://example.com/" onfocus="unexpected`,
+	}
+	render := respHandler(adminui.TemplatesFS, func(path string) string { return path })
+	req := httptest.NewRequest(http.MethodGet, "/admin/home", nil)
+	req = req.WithContext(context.WithValue(req.Context(), CtxUser, &db.User{IsAdmin: true}))
+	page := httptest.NewRecorder()
+	render(func(*http.Request) *Response {
+		return &Response{template: "home.tmpl", data: &templateData{InternetRadioStations: []*db.InternetRadioStation{station}}}
+	}).ServeHTTP(page, req)
+	require.Equal(t, http.StatusOK, page.Code, page.Body.String())
+
+	want := map[string]string{"name": station.Name, "streamURL": station.StreamURL, "homepageURL": station.HomepageURL}
+	got := map[string]string{}
+	tokens := html.NewTokenizer(strings.NewReader(page.Body.String()))
+	for tokens.Next() != html.ErrorToken {
+		token := tokens.Token()
+		if token.Type != html.StartTagToken || token.Data != "input" {
+			continue
+		}
+		var name, value string
+		for _, attr := range token.Attr {
+			require.NotEqual(t, "onfocus", attr.Key)
+			switch attr.Key {
+			case "name":
+				name = attr.Val
+			case "value":
+				value = attr.Val
+			}
+		}
+		if _, ok := want[name]; ok && value != "" {
+			got[name] = value
+		}
+	}
+	require.ErrorIs(t, tokens.Err(), io.EOF)
+	require.Equal(t, want, got)
 }
 
 func TestUpdateLastFMLanguage(t *testing.T) {
