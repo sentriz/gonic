@@ -87,6 +87,86 @@ func TestAdminTemplates(t *testing.T) {
 	}
 }
 
+func TestAdminHomeTemplateStates(t *testing.T) {
+	t.Parallel()
+
+	render := respHandler(adminui.TemplatesFS, func(path string) string { return "/music" + path })
+	for _, tc := range []struct {
+		name             string
+		user             db.User
+		data             templateData
+		contains, absent []string
+	}{
+		{
+			name: "unconfigured listener",
+			data: templateData{DefaultListenBrainzURL: "https://listenbrainz.org"},
+			contains: []string{
+				"api key not set", "please ask your admin to set it", "no folders yet",
+				`value="https://listenbrainz.org"`,
+			},
+			absent: []string{
+				"/admin/start_scan_", "/admin/create_user", "/admin/update_lastfm_api_key",
+				"/admin/add_podcast_do", "/admin/add_internet_radio_station_do",
+			},
+		},
+		{
+			name: "unlinked idle admin",
+			user: db.User{IsAdmin: true, ListenBrainzURL: "https://custom.example.com"},
+			data: templateData{
+				CurrentLastFMAPIKey: "key", RequestRoot: "https://example.com",
+				DefaultListenBrainzURL: "https://listenbrainz.org",
+			},
+			contains: []string{
+				`href="https://www.last.fm/api/auth/?api_key=key&amp;cb=https://example.com/music/admin/link_lastfm_do"`,
+				`href="/music/admin/update_lastfm_api_key"`,
+				`action="/music/admin/start_scan_inc_do"`, `action="/music/admin/start_scan_full_do"`,
+				`action="/music/admin/link_listenbrainz_do"`, `value="https://custom.example.com"`,
+				`action="/music/admin/create_transcode_format_pref_do"`,
+			},
+			absent: []string{
+				"/admin/unlink_lastfm_do", "/admin/unlink_listenbrainz_do", `value="https://listenbrainz.org"`,
+			},
+		},
+		{
+			name: "linked scanning admin with all formats configured",
+			user: db.User{IsAdmin: true, LastFMSession: "session", ListenBrainzToken: "private-token"},
+			data: templateData{
+				CurrentLastFMAPIKey: "key", IsScanning: true, TranscodeFormatsExhausted: true,
+				RecentFolders: []*db.Album{{RightPath: "artist/album"}},
+			},
+			contains: []string{
+				`action="/music/admin/unlink_lastfm_do"`, `action="/music/admin/unlink_listenbrainz_do"`,
+				"scan in progress...", "artist/album",
+				`action="/music/admin/create_transcode_pref_do"`,
+			},
+			absent: []string{
+				"www.last.fm/api/auth/", "/admin/link_listenbrainz_do", "/admin/start_scan_",
+				"/admin/create_transcode_format_pref_do", "no folders yet", "private-token",
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			req := httptest.NewRequest(http.MethodGet, "/admin/home", nil)
+			req = req.WithContext(context.WithValue(req.Context(), CtxUser, &tc.user))
+			page := httptest.NewRecorder()
+			render(func(*http.Request) *Response {
+				return &Response{template: "home.tmpl", data: &tc.data}
+			}).ServeHTTP(page, req)
+
+			require.Equal(t, http.StatusOK, page.Code, page.Body.String())
+			body := page.Body.String()
+			for _, text := range tc.contains {
+				require.Contains(t, body, text)
+			}
+			for _, text := range tc.absent {
+				require.NotContains(t, body, text)
+			}
+		})
+	}
+}
+
 func TestUpdateLastFMLanguage(t *testing.T) {
 	t.Parallel()
 
