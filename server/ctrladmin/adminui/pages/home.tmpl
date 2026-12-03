@@ -1,4 +1,4 @@
-{{ component "layout" . }}
+{{ template "layout_start" . }}
 {{ template "layout_user" . }}
 
 {{ component "block" (props .
@@ -237,4 +237,4 @@
 {{ end }}
 {{ end }}
 
-{{ end }}
+{{ template "layout_end" . }}

@@ -1,4 +1,4 @@
-{{ component "layout" . }}
+{{ template "layout_start" . }}
 {{ component "block" (props .
     "Icon" "user"
     "Name" "login"
@@ -10,4 +10,4 @@
         <input type="submit" value="login">
     </form>
 {{ end }}
-{{ end }}
+{{ template "layout_end" . }}
