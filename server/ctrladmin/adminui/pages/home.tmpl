@@ -1,7 +1,7 @@
 {{ template "layout_start" . }}
 {{ template "layout_user" . }}
 
-{{ template "block_start" (props .
+{{ template "block_start" (props
     "Icon" "chart-pie"
     "Name" "stats"
     "Desc" "total items found in all watched folders"
@@ -25,7 +25,7 @@
     </div>
 {{ template "block_end" . }}
 
-{{ template "block_start" (props .
+{{ template "block_start" (props
     "Icon" "users"
     "Name" "user management"
     "Desc" "manage user accounts for subsonic api and web interface access"
@@ -35,22 +35,22 @@
     {{ range $user := .AllUsers }}
         <div class="col-span-3 md:col-auto ellipsis">{{ $user.Name }}</div>
         <div class="text-gray-500 whitespace-nowrap">{{ $user.CreatedAt | date }}</div>
-        {{ template "link" (props . "To" (printf "/admin/change_username?user=%s" $user.Name | path) "Text" "username") }}
-        {{ template "link" (props . "To" (printf "/admin/change_password?user=%s" $user.Name | path) "Text" "password") }}
-        {{ template "link" (props . "To" (printf "/admin/change_avatar?user=%s" $user.Name | path) "Text" "avatar") }}
+        {{ template "link" (props "To" (printf "/admin/change_username?user=%s" $user.Name | path) "Text" "username") }}
+        {{ template "link" (props "To" (printf "/admin/change_password?user=%s" $user.Name | path) "Text" "password") }}
+        {{ template "link" (props "To" (printf "/admin/change_avatar?user=%s" $user.Name | path) "Text" "avatar") }}
         {{ if $user.IsAdmin }}
             <div class="text-gray-500">delete<span class="hidden md:inline">&#8230;</span></div>
         {{ else }}
-            {{ template "link" (props . "To" (printf "/admin/delete_user?user=%s" $user.Name | path) "Text" "delete") }}
+            {{ template "link" (props "To" (printf "/admin/delete_user?user=%s" $user.Name | path) "Text" "delete") }}
         {{ end }}
     {{ end }}
     {{ if .User.IsAdmin }}
-        <div class="col-span-full">{{ template "link" (props . "To" (path "/admin/create_user") "Text" "create new") }}</div>
+        <div class="col-span-full">{{ template "link" (props "To" (path "/admin/create_user") "Text" "create new") }}</div>
     {{ end }}
 </div>
 {{ template "block_end" . }}
 
-{{ template "block_start" (props .
+{{ template "block_start" (props
     "Icon" "folder-tree"
     "Name" "recent folders"
 ) }}
@@ -82,7 +82,7 @@
     </div>
 {{ template "block_end" . }}
 
-{{ template "block_start" (props .
+{{ template "block_start" (props
     "Icon" "music"
     "Name" "transcoding"
 ) }}
@@ -131,7 +131,7 @@
     </div>
 {{ template "block_end" . }}
 
-{{ template "block_start" (props .
+{{ template "block_start" (props
     "Icon" "lastfm"
     "Name" "last.fm"
     "Desc" "scrobble to last.fm on a per user basis. adding an api key will also help gonic get rich artist info and images for subsonic clients"
@@ -148,7 +148,7 @@
             <p class="text-gray-500">current status <span class="font-bold text-red-400">unlinked</span></p>
             {{ $cbPath := path "/admin/link_lastfm_do" }}
             {{ $cbURL := printf "%s%s" .RequestRoot $cbPath }}
-            <div>{{ template "link" (props . "To" (printf "https://www.last.fm/api/auth/?api_key=%s&cb=%s" .CurrentLastFMAPIKey $cbURL) "Text" "link") }}</div>
+            <div>{{ template "link" (props "To" (printf "https://www.last.fm/api/auth/?api_key=%s&cb=%s" .CurrentLastFMAPIKey $cbURL) "Text" "link") }}</div>
         {{ end }}
     {{ else }}
         <p class="font-bold">api key not set</p>
@@ -157,12 +157,12 @@
         {{ end }}
     {{ end }}
     {{ if .User.IsAdmin }}
-        <p>{{ template "link" (props . "To" (path "/admin/update_lastfm_api_key") "Text" "update settings") }}</p>
+        <p>{{ template "link" (props "To" (path "/admin/update_lastfm_api_key") "Text" "update settings") }}</p>
     {{ end }}
     </div>
 {{ template "block_end" . }}
 
-{{ template "block_start" (props .
+{{ template "block_start" (props
     "Icon" "brain"
     "Name" "listenbrainz"
     "Desc" "scrobble to listenbrainz and compatible sites on a per user basis"
@@ -186,7 +186,7 @@
 {{ template "block_end" . }}
 
 {{ if .User.IsAdmin }}
-{{ template "block_start" (props .
+{{ template "block_start" (props
     "Icon" "rss"
     "Name" "podcasts"
     "Desc" "you can add podcasts rss feeds here"
@@ -217,7 +217,7 @@
 {{ end }}
 
 {{ if .User.IsAdmin }}
-{{ template "block_start" (props .
+{{ template "block_start" (props
     "Icon" "rss"
     "Name" "internet radio stations"
     "Desc" "you can add and update internet radio stations here"

@@ -1,7 +1,7 @@
 {{ template "layout_start" . }}
 {{ template "layout_user" . }}
 
-{{ template "block_start" (props .
+{{ template "block_start" (props
     "Icon" "user"
     "Name" (printf "changing %s's avatar" .SelectedUser.Name)
 ) }}

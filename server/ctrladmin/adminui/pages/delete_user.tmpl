@@ -1,7 +1,7 @@
 {{ template "layout_start" . }}
 {{ template "layout_user" . }}
 
-{{ template "block_start" (props .
+{{ template "block_start" (props
     "Icon" "user"
     "Name" (printf "deleting user %s" .SelectedUser.Name)
     "Desc" "are you sure? this will also delete their plays, playlists, starred, rated, etc."

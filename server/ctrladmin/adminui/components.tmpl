@@ -1,12 +1,12 @@
 {{ define "block_start" }}
     <div class="border-b-2 border-r-2 border-gray-300/80 bg-gray-50 p-4">
         <div class="inline-flex items-center gap-x-3">
-            <span class="text-gray-500/80 w-4">{{ template "icon" .Props.Icon }}</span>
-            <span class="text-gray-900 font-bold">{{ .Props.Name }}</span>
+            <span class="text-gray-500/80 w-4">{{ template "icon" .Icon }}</span>
+            <span class="text-gray-900 font-bold">{{ .Name }}</span>
         </div>
         <hr class="border-gray-200 my-1" />
-        {{ if .Props.Desc }}
-            <div class="font-medium text-gray-500 max-w-[700px]">{{ .Props.Desc }}</div>
+        {{ if .Desc }}
+            <div class="font-medium text-gray-500 max-w-[700px]">{{ .Desc }}</div>
         {{ end }}
 {{ end }}
 
@@ -20,20 +20,20 @@
 {{ end }}
 
 {{ define "link" }}
-    <a class="text-blue-500" href="{{ .Props.To }}">{{ .Props.Text }}<span class="hidden md:inline">&#8230;</span></a>
+    <a class="text-blue-500" href="{{ .To }}">{{ .Text }}<span class="hidden md:inline">&#8230;</span></a>
 {{ end }}
 
 {{ define "ext_link" }}
-    <a class="text-blue-500" href="{{ .Props.To }}" target="_blank" rel="noopener noreferrer">{{ .Props.Text }}</a>
+    <a class="text-blue-500" href="{{ .To }}" target="_blank" rel="noopener noreferrer">{{ .Text }}</a>
 {{ end }}
 
 {{ define "layout_user" }}
     <div class="px-4 text-gray-500 text-right whitespace-nowrap">
         welcome {{ .User.Name }}
         &#124;
-        {{ template "link" (props . "To" (path "/admin/home") "Text" "home") }}
+        {{ template "link" (props "To" (path "/admin/home") "Text" "home") }}
         &#124;
-        {{ template "link" (props . "To" (path "/admin/logout") "Text" "logout") }}
+        {{ template "link" (props "To" (path "/admin/logout") "Text" "logout") }}
     </div>
 {{ end }}
 
@@ -90,7 +90,7 @@
                 <span class="text-gray-500">v{{ .Version }}</span>
                 senan kelly, 2020
                 <span class="text-gray-500">&#124;</span>
-                {{ template "ext_link" (props . "To" "https://github.com/sentriz/gonic" "Text" "github") }}
+                {{ template "ext_link" (props "To" "https://github.com/sentriz/gonic" "Text" "github") }}
             </div>
         </div>
     </body>
