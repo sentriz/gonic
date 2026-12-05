@@ -65,6 +65,8 @@ func New(path string, opts url.Values, logQueries bool) (*DB, error) {
 	}
 
 	db.DB().SetMaxOpenConns(4)
+	// each sqlite connection holds its own page cache, close idle ones so it's given back
+	db.DB().SetConnMaxIdleTime(time.Minute)
 
 	return &DB{DB: db}, nil
 }
@@ -76,6 +78,7 @@ func NewMock(opts url.Values) (*DB, error) {
 	}
 	// in-memory databases can't be shared across multiple connections
 	d.DB.DB().SetMaxOpenConns(1)
+	d.DB.DB().SetConnMaxIdleTime(0)
 
 	// gorm caches model structs globally and fills them in after caching, so let one migration fill the cache before parallel tests read it
 	mockMigrateOnce.Do(func() { _ = d.Migrate(MigrationContext{}) })
