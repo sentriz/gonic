@@ -66,313 +66,201 @@ func (p Params) getFirst(keys []string) []string {
 // str {get, get first, get or, get first or}
 
 func (p Params) Get(key string) (string, error) {
-	var ret string
-	return ret, parse(p.get(key), &ret)
+	return parse(p.get(key), parseStr)
 }
 
 func (p Params) GetFirst(keys ...string) (string, error) {
-	var ret string
-	return ret, parse(p.getFirst(keys), &ret)
+	return parse(p.getFirst(keys), parseStr)
 }
 
 func (p Params) GetOr(key string, or string) string {
-	var ret string
-	if err := parse(p.get(key), &ret); err == nil {
-		return ret
-	}
-	return or
+	return parseOr(p.get(key), or, parseStr)
 }
 
 func (p Params) GetFirstOr(or string, keys ...string) string {
-	var ret string
-	if err := parse(p.getFirst(keys), &ret); err == nil {
-		return ret
-	}
-	return or
+	return parseOr(p.getFirst(keys), or, parseStr)
 }
 
 // []str {get, get first, get or, get first or}
 
 func (p Params) GetList(key string) ([]string, error) {
-	var ret []string
-	return ret, parse(p.get(key), &ret)
+	return parseList(p.get(key), parseStr)
 }
 
 func (p Params) GetFirstList(keys ...string) ([]string, error) {
-	var ret []string
-	return ret, parse(p.getFirst(keys), &ret)
+	return parseList(p.getFirst(keys), parseStr)
 }
 
 func (p Params) GetOrList(key string, or []string) []string {
-	var ret []string
-	if err := parse(p.get(key), &ret); err == nil {
-		return ret
-	}
-	return or
+	return parseListOr(p.get(key), or, parseStr)
 }
 
 func (p Params) GetFirstOrList(or []string, keys ...string) []string {
-	var ret []string
-	if err := parse(p.getFirst(keys), &ret); err == nil {
-		return ret
-	}
-	return or
+	return parseListOr(p.getFirst(keys), or, parseStr)
 }
 
 // int {get, get first, get or, get first or}
 
 func (p Params) GetInt(key string) (int, error) {
-	var ret int
-	return ret, parse(p.get(key), &ret)
+	return parse(p.get(key), parseInt)
 }
 
 func (p Params) GetFirstInt(keys ...string) (int, error) {
-	var ret int
-	return ret, parse(p.getFirst(keys), &ret)
+	return parse(p.getFirst(keys), parseInt)
 }
 
 func (p Params) GetOrInt(key string, or int) int {
-	var ret int
-	if err := parse(p.get(key), &ret); err == nil {
-		return ret
-	}
-	return or
+	return parseOr(p.get(key), or, parseInt)
 }
 
 func (p Params) GetFirstOrInt(or int, keys ...string) int {
-	var ret int
-	if err := parse(p.getFirst(keys), &ret); err == nil {
-		return ret
-	}
-	return or
+	return parseOr(p.getFirst(keys), or, parseInt)
 }
 
 // []int {get, get first, get or, get first or}
 
 func (p Params) GetIntList(key string) ([]int, error) {
-	var ret []int
-	return ret, parse(p.get(key), &ret)
+	return parseList(p.get(key), parseInt)
 }
 
 func (p Params) GetFirstIntList(keys ...string) ([]int, error) {
-	var ret []int
-	return ret, parse(p.getFirst(keys), &ret)
+	return parseList(p.getFirst(keys), parseInt)
 }
 
 func (p Params) GetOrIntList(key string, or []int) []int {
-	var ret []int
-	if err := parse(p.get(key), &ret); err == nil {
-		return ret
-	}
-	return or
+	return parseListOr(p.get(key), or, parseInt)
 }
 
 func (p Params) GetFirstOrIntList(or []int, keys ...string) []int {
-	var ret []int
-	if err := parse(p.getFirst(keys), &ret); err == nil {
-		return ret
-	}
-	return or
+	return parseListOr(p.getFirst(keys), or, parseInt)
 }
 
 // float {get, get first, get or, get first or}
 
 func (p Params) GetFloat(key string) (float64, error) {
-	var ret float64
-	return ret, parse(p.get(key), &ret)
+	return parse(p.get(key), parseFloat)
 }
 
 func (p Params) GetFirstFloat(keys ...string) (float64, error) {
-	var ret float64
-	return ret, parse(p.getFirst(keys), &ret)
+	return parse(p.getFirst(keys), parseFloat)
 }
 
 func (p Params) GetOrFloat(key string, or float64) float64 {
-	var ret float64
-	if err := parse(p.get(key), &ret); err == nil {
-		return ret
-	}
-	return or
+	return parseOr(p.get(key), or, parseFloat)
 }
 
 func (p Params) GetFirstOrFloat(or float64, keys ...string) float64 {
-	var ret float64
-	if err := parse(p.getFirst(keys), &ret); err == nil {
-		return ret
-	}
-	return or
+	return parseOr(p.getFirst(keys), or, parseFloat)
 }
 
 // []float {get, get first, get or, get first or}
 
 func (p Params) GetFloatList(key string) ([]float64, error) {
-	var ret []float64
-	return ret, parse(p.get(key), &ret)
+	return parseList(p.get(key), parseFloat)
 }
 
 func (p Params) GetFirstFloatList(keys ...string) ([]float64, error) {
-	var ret []float64
-	return ret, parse(p.getFirst(keys), &ret)
+	return parseList(p.getFirst(keys), parseFloat)
 }
 
 func (p Params) GetOrFloatList(key string, or []float64) []float64 {
-	var ret []float64
-	if err := parse(p.get(key), &ret); err == nil {
-		return ret
-	}
-	return or
+	return parseListOr(p.get(key), or, parseFloat)
 }
 
 func (p Params) GetFirstOrFloatList(or []float64, keys ...string) []float64 {
-	var ret []float64
-	if err := parse(p.getFirst(keys), &ret); err == nil {
-		return ret
-	}
-	return or
+	return parseListOr(p.getFirst(keys), or, parseFloat)
 }
 
 // specid.ID {get, get first, get or, get first or}
 
 func (p Params) GetID(key string) (specid.ID, error) {
-	var ret specid.ID
-	return ret, parse(p.get(key), &ret)
+	return parse(p.get(key), parseID)
 }
 
 func (p Params) GetFirstID(keys ...string) (specid.ID, error) {
-	var ret specid.ID
-	return ret, parse(p.getFirst(keys), &ret)
+	return parse(p.getFirst(keys), parseID)
 }
 
 func (p Params) GetOrID(key string, or specid.ID) specid.ID {
-	var ret specid.ID
-	if err := parse(p.get(key), &ret); err == nil {
-		return ret
-	}
-	return or
+	return parseOr(p.get(key), or, parseID)
 }
 
 func (p Params) GetFirstOrID(or specid.ID, keys ...string) specid.ID {
-	var ret specid.ID
-	if err := parse(p.getFirst(keys), &ret); err == nil {
-		return ret
-	}
-	return or
+	return parseOr(p.getFirst(keys), or, parseID)
 }
 
 // []specid.ID {get, get first, get or, get first or}
 
 func (p Params) GetIDList(key string) ([]specid.ID, error) {
-	var ret []specid.ID
-	return ret, parse(p.get(key), &ret)
+	return parseList(p.get(key), parseID)
 }
 
 func (p Params) GetFirstIDList(keys ...string) ([]specid.ID, error) {
-	var ret []specid.ID
-	return ret, parse(p.getFirst(keys), &ret)
+	return parseList(p.getFirst(keys), parseID)
 }
 
 func (p Params) GetOrIDList(key string, or []specid.ID) []specid.ID {
-	var ret []specid.ID
-	if err := parse(p.get(key), &ret); err == nil {
-		return ret
-	}
-	return or
+	return parseListOr(p.get(key), or, parseID)
 }
 
 func (p Params) GetFirstOrIDList(or []specid.ID, keys ...string) []specid.ID {
-	var ret []specid.ID
-	if err := parse(p.getFirst(keys), &ret); err == nil {
-		return ret
-	}
-	return or
+	return parseListOr(p.getFirst(keys), or, parseID)
 }
 
 // bool {get, get first, get or, get first or}
 
 func (p Params) GetBool(key string) (bool, error) {
-	var ret bool
-	return ret, parse(p.get(key), &ret)
+	return parse(p.get(key), parseBool)
 }
 
 func (p Params) GetFirstBool(keys ...string) (bool, error) {
-	var ret bool
-	return ret, parse(p.getFirst(keys), &ret)
+	return parse(p.getFirst(keys), parseBool)
 }
 
 func (p Params) GetOrBool(key string, or bool) bool {
-	var ret bool
-	if err := parse(p.get(key), &ret); err == nil {
-		return ret
-	}
-	return or
+	return parseOr(p.get(key), or, parseBool)
 }
 
 func (p Params) GetFirstOrBool(or bool, keys ...string) bool {
-	var ret bool
-	if err := parse(p.getFirst(keys), &ret); err == nil {
-		return ret
-	}
-	return or
+	return parseOr(p.getFirst(keys), or, parseBool)
 }
 
 // []bool {get, get first, get or, get first or}
 
 func (p Params) GetBoolList(key string) ([]bool, error) {
-	var ret []bool
-	return ret, parse(p.get(key), &ret)
+	return parseList(p.get(key), parseBool)
 }
 
 func (p Params) GetFirstBoolList(keys ...string) ([]bool, error) {
-	var ret []bool
-	return ret, parse(p.getFirst(keys), &ret)
+	return parseList(p.getFirst(keys), parseBool)
 }
 
 func (p Params) GetOrBoolList(key string, or []bool) []bool {
-	var ret []bool
-	if err := parse(p.get(key), &ret); err == nil {
-		return ret
-	}
-	return or
+	return parseListOr(p.get(key), or, parseBool)
 }
 
 func (p Params) GetFirstOrBoolList(or []bool, keys ...string) []bool {
-	var ret []bool
-	if err := parse(p.getFirst(keys), &ret); err == nil {
-		return ret
-	}
-	return or
+	return parseListOr(p.getFirst(keys), or, parseBool)
 }
 
 // time {get, get first, get or, get first or}
 
 func (p Params) GetTime(key string) (time.Time, error) {
-	var ret time.Time
-	return ret, parse(p.get(key), &ret)
+	return parse(p.get(key), parseTime)
 }
 
 func (p Params) GetFirstTime(keys ...string) (time.Time, error) {
-	var ret time.Time
-	return ret, parse(p.getFirst(keys), &ret)
+	return parse(p.getFirst(keys), parseTime)
 }
 
 func (p Params) GetOrTime(key string, or time.Time) time.Time {
-	var ret time.Time
-	if err := parse(p.get(key), &ret); err == nil {
-		return ret
-	}
-	return or
+	return parseOr(p.get(key), or, parseTime)
 }
 
 func (p Params) GetFirstOrTime(or time.Time, keys ...string) time.Time {
-	var ret time.Time
-	if err := parse(p.getFirst(keys), &ret); err == nil {
-		return ret
-	}
-	return or
+	return parseOr(p.getFirst(keys), or, parseTime)
 }
 
-// some thin wrappers
-// may be needed when cleaning up parse() below
 func parseStr(in string) (string, error)    { return in, nil }
 func parseInt(in string) (int, error)       { return strconv.Atoi(in) }
 func parseFloat(in string) (float64, error) { return strconv.ParseFloat(in, 64) }
@@ -387,75 +275,41 @@ func parseTime(in string) (time.Time, error) {
 	return time.UnixMilli(ms), nil
 }
 
-func parse(values []string, i any) error {
+func parse[T any](values []string, parseValue func(string) (T, error)) (T, error) {
+	var zero T
 	if len(values) == 0 {
-		return ErrNoValues
+		return zero, ErrNoValues
 	}
-	var err error
-	switch v := i.(type) {
-	// *T
-	case *string:
-		*v, err = parseStr(values[0])
-	case *int:
-		*v, err = parseInt(values[0])
-	case *float64:
-		*v, err = parseFloat(values[0])
-	case *specid.ID:
-		*v, err = parseID(values[0])
-	case *bool:
-		*v, err = parseBool(values[0])
-	case *time.Time:
-		*v, err = parseTime(values[0])
+	return parseValue(values[0])
+}
 
-		// *[]T
-	case *[]string:
-		for _, value := range values {
-			parsed, err := parseStr(value)
-			if err != nil {
-				return err
-			}
-			*v = append(*v, parsed)
-		}
-	case *[]int:
-		for _, value := range values {
-			parsed, err := parseInt(value)
-			if err != nil {
-				return err
-			}
-			*v = append(*v, parsed)
-		}
-	case *[]float64:
-		for _, value := range values {
-			parsed, err := parseFloat(value)
-			if err != nil {
-				return err
-			}
-			*v = append(*v, parsed)
-		}
-	case *[]specid.ID:
-		for _, value := range values {
-			parsed, err := parseID(value)
-			if err != nil {
-				return err
-			}
-			*v = append(*v, parsed)
-		}
-	case *[]bool:
-		for _, value := range values {
-			parsed, err := parseBool(value)
-			if err != nil {
-				return err
-			}
-			*v = append(*v, parsed)
-		}
-	case *[]time.Time:
-		for _, value := range values {
-			parsed, err := parseTime(value)
-			if err != nil {
-				return err
-			}
-			*v = append(*v, parsed)
-		}
+func parseList[T any](values []string, parseValue func(string) (T, error)) ([]T, error) {
+	if len(values) == 0 {
+		return nil, ErrNoValues
 	}
-	return err
+	var ret []T
+	for _, value := range values {
+		parsed, err := parseValue(value)
+		if err != nil {
+			return ret, err
+		}
+		ret = append(ret, parsed)
+	}
+	return ret, nil
+}
+
+func parseOr[T any](values []string, or T, parseValue func(string) (T, error)) T {
+	ret, err := parse(values, parseValue)
+	if err != nil {
+		return or
+	}
+	return ret
+}
+
+func parseListOr[T any](values []string, or []T, parseValue func(string) (T, error)) []T {
+	ret, err := parseList(values, parseValue)
+	if err != nil {
+		return or
+	}
+	return ret
 }
