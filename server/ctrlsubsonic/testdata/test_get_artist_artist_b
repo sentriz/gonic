@@ -8,7 +8,7 @@
     "artist": {
       "id": "ar-17",
       "name": "artist-b",
-      "albumCount": 3,
+      "albumCount": 4,
       "musicBrainzId": "",
       "disambiguation": "",
       "roles": [
@@ -124,6 +124,43 @@
           "isCompilation": false,
           "releaseTypes": [
             "Album"
+          ],
+          "recordLabels": [],
+          "discTitles": [],
+          "musicBrainzId": "",
+          "version": "Deluxe Edition"
+        },
+        {
+          "id": "al-17",
+          "created": "2019-11-30T00:00:00Z",
+          "artistId": "ar-19",
+          "artist": "Various Artists",
+          "artists": [
+            {
+              "id": "ar-19",
+              "name": "Various Artists"
+            }
+          ],
+          "displayArtist": "Various Artists",
+          "title": "comp",
+          "album": "comp",
+          "coverArt": "tr-11",
+          "name": "comp",
+          "songCount": 2,
+          "duration": 200,
+          "playCount": 0,
+          "played": "",
+          "genre": "Rock",
+          "genres": [
+            {
+              "name": "Rock"
+            }
+          ],
+          "year": 2020,
+          "isCompilation": true,
+          "releaseTypes": [
+            "Album",
+            "Compilation"
           ],
           "recordLabels": [],
           "discTitles": [],

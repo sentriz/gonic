@@ -87,6 +87,12 @@ func TestSearchThree(t *testing.T) {
 		// trailing * is treated as a prefix wildcard (iSub and similar clients)
 		query{url.Values{"query": {"albu*"}}, "q_prefix_albu", false},
 		query{url.Values{"query": {"artist-*"}}, "q_prefix_artist", false},
+		// tracks on albums where their artist isn't the album artist: artist-x only appears on
+		// a compilation, artist-b too but also has an album of their own, whose tracks don't match
+		query{url.Values{"query": {"artist-x"}}, "q_track_artist", false},
+		query{url.Values{"query": {"artist-b"}}, "q_track_and_album_artist", false},
+		query{url.Values{"query": {"artist-b"}, "musicFolderId": {"0"}}, "q_track_and_album_artist_folder_0", false},
+		query{url.Values{"query": {"artist-b"}, "musicFolderId": {"1"}}, "q_track_and_album_artist_folder_1", false},
 	)
 }
 
