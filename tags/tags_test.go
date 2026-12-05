@@ -14,6 +14,11 @@ func TestReadCredits(t *testing.T) {
 	multi := MultiValueSetting{Mode: Multi}
 	delim := func(d string) MultiValueSetting { return MultiValueSetting{Mode: Delim, Delim: d} }
 
+	const (
+		idA = "11111111-1111-1111-1111-111111111111"
+		idB = "22222222-2222-2222-2222-222222222222"
+	)
+
 	tests := []struct {
 		name    string
 		spec    *Spec
@@ -23,33 +28,33 @@ func TestReadCredits(t *testing.T) {
 	}{
 		{
 			"none joined name has no mbid", Artist, none,
-			Tags{normtag.Artist: {"A × B"}, normtag.ArtistCredit: {"A with B"}, normtag.Artists: {"A", "B"}, normtag.MusicBrainzArtistID: {"id-a", "id-b"}},
+			Tags{normtag.Artist: {"A × B"}, normtag.ArtistCredit: {"A with B"}, normtag.Artists: {"A", "B"}, normtag.MusicBrainzArtistID: {idA, idB}},
 			[]Credited{{Value: "A × B", ValueCredit: "A with B"}},
 		},
 		{
 			"delim unsplit joined name has no mbid", Artist, delim(";"),
-			Tags{normtag.Artist: {"A × B"}, normtag.ArtistCredit: {"A with B"}, normtag.Artists: {"A", "B"}, normtag.MusicBrainzArtistID: {"id-a", "id-b"}},
+			Tags{normtag.Artist: {"A × B"}, normtag.ArtistCredit: {"A with B"}, normtag.Artists: {"A", "B"}, normtag.MusicBrainzArtistID: {idA, idB}},
 			[]Credited{{Value: "A × B", ValueCredit: "A with B"}},
 		},
 		{
 			"delim split pairs mbids", Artist, delim("×"),
-			Tags{normtag.Artist: {"A × B"}, normtag.ArtistCredit: {"A with B"}, normtag.Artists: {"A", "B"}, normtag.MusicBrainzArtistID: {"id-a", "id-b"}},
-			[]Credited{{Value: "A", MusicBrainzID: "id-a"}, {Value: "B", MusicBrainzID: "id-b"}},
+			Tags{normtag.Artist: {"A × B"}, normtag.ArtistCredit: {"A with B"}, normtag.Artists: {"A", "B"}, normtag.MusicBrainzArtistID: {idA, idB}},
+			[]Credited{{Value: "A", MusicBrainzID: idA}, {Value: "B", MusicBrainzID: idB}},
 		},
 		{
 			"multi pairs mbids", Artist, multi,
-			Tags{normtag.Artist: {"A × B"}, normtag.ArtistCredit: {"A with B"}, normtag.Artists: {"A", "B"}, normtag.MusicBrainzArtistID: {"id-a", "id-b"}},
-			[]Credited{{Value: "A", MusicBrainzID: "id-a"}, {Value: "B", MusicBrainzID: "id-b"}},
+			Tags{normtag.Artist: {"A × B"}, normtag.ArtistCredit: {"A with B"}, normtag.Artists: {"A", "B"}, normtag.MusicBrainzArtistID: {idA, idB}},
+			[]Credited{{Value: "A", MusicBrainzID: idA}, {Value: "B", MusicBrainzID: idB}},
 		},
 		{
 			"none solo", Artist, none,
-			Tags{normtag.Artist: {"A"}, normtag.ArtistCredit: {"A credited"}, normtag.MusicBrainzArtistID: {"id-a"}},
-			[]Credited{{Value: "A", ValueCredit: "A credited", MusicBrainzID: "id-a"}},
+			Tags{normtag.Artist: {"A"}, normtag.ArtistCredit: {"A credited"}, normtag.MusicBrainzArtistID: {idA}},
+			[]Credited{{Value: "A", ValueCredit: "A credited", MusicBrainzID: idA}},
 		},
 		{
 			"none multi field artist pairs mbids", Artist, none,
-			Tags{normtag.Artist: {"A", "B"}, normtag.MusicBrainzArtistID: {"id-a", "id-b"}},
-			[]Credited{{Value: "A", MusicBrainzID: "id-a"}, {Value: "B", MusicBrainzID: "id-b"}},
+			Tags{normtag.Artist: {"A", "B"}, normtag.MusicBrainzArtistID: {idA, idB}},
+			[]Credited{{Value: "A", MusicBrainzID: idA}, {Value: "B", MusicBrainzID: idB}},
 		},
 		{
 			"multi pairs credits", Artist, multi,
@@ -68,13 +73,23 @@ func TestReadCredits(t *testing.T) {
 		},
 		{
 			"multi mbid count mismatch not paired", Artist, multi,
-			Tags{normtag.Artists: {"A", "B", "C"}, normtag.MusicBrainzArtistID: {"id-a", "id-b"}},
+			Tags{normtag.Artists: {"A", "B", "C"}, normtag.MusicBrainzArtistID: {idA, idB}},
 			[]Credited{{Value: "A"}, {Value: "B"}, {Value: "C"}},
 		},
 		{
 			"delim splits joined mbids", Artist, delim(";"),
-			Tags{normtag.Artist: {"A; B"}, normtag.MusicBrainzArtistID: {"id-a; id-b"}},
-			[]Credited{{Value: "A", MusicBrainzID: "id-a"}, {Value: "B", MusicBrainzID: "id-b"}},
+			Tags{normtag.Artist: {"A; B"}, normtag.MusicBrainzArtistID: {idA + "; " + idB}},
+			[]Credited{{Value: "A", MusicBrainzID: idA}, {Value: "B", MusicBrainzID: idB}},
+		},
+		{
+			"non uuid mbid dropped", Artist, multi,
+			Tags{normtag.Artists: {"A", "B"}, normtag.MusicBrainzArtistID: {"1234567", idB}},
+			[]Credited{{Value: "A"}, {Value: "B", MusicBrainzID: idB}},
+		},
+		{
+			"mbid normalised", Artist, multi,
+			Tags{normtag.Artists: {"A", "B"}, normtag.MusicBrainzArtistID: {"{11111111-1111-1111-1111-111111111111}", "2222222222222222222222222222222A"}},
+			[]Credited{{Value: "A", MusicBrainzID: idA}, {Value: "B", MusicBrainzID: "22222222-2222-2222-2222-22222222222a"}},
 		},
 		{
 			"none no tags falls back", Artist, none,
@@ -88,13 +103,13 @@ func TestReadCredits(t *testing.T) {
 		},
 		{
 			"album artist does not take the track artist mbid", AlbumArtist, none,
-			Tags{normtag.AlbumArtist: {"Various Artists"}, normtag.Artist: {"A"}, normtag.MusicBrainzArtistID: {"id-a"}},
+			Tags{normtag.AlbumArtist: {"Various Artists"}, normtag.Artist: {"A"}, normtag.MusicBrainzArtistID: {idA}},
 			[]Credited{{Value: "Various Artists"}},
 		},
 		{
 			"album artist falls back to track artist with mbid", AlbumArtist, none,
-			Tags{normtag.Artist: {"A"}, normtag.MusicBrainzArtistID: {"id-a"}},
-			[]Credited{{Value: "A", MusicBrainzID: "id-a"}},
+			Tags{normtag.Artist: {"A"}, normtag.MusicBrainzArtistID: {idA}},
+			[]Credited{{Value: "A", MusicBrainzID: idA}},
 		},
 	}
 	for _, tt := range tests {

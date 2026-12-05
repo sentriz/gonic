@@ -85,12 +85,8 @@ func (c *Controller) ServeScrobble(r *http.Request) *spec.Response {
 		scrobbleTrack.AlbumArtist = track.Album.TagAlbumArtist
 		scrobbleTrack.TrackNumber = uint(track.TagTrackNumber)
 		scrobbleTrack.Duration = time.Second * time.Duration(track.Length)
-		if validUUID(track.TagBrainzID) {
-			scrobbleTrack.MusicBrainzID = track.TagBrainzID
-		}
-		if validUUID(track.Album.TagBrainzID) {
-			scrobbleTrack.MusicBrainzReleaseID = track.Album.TagBrainzID
-		}
+		scrobbleTrack.MusicBrainzID = track.TagBrainzID
+		scrobbleTrack.MusicBrainzReleaseID = track.Album.TagBrainzID
 
 		if err := scrobbleStatsUpdateTrack(c.dbc, &track, user.ID, optStamp, optSubmission); err != nil {
 			return spec.NewError(0, "error updating stats: %v", err)

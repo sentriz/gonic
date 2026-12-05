@@ -608,7 +608,7 @@ func populateAlbum(tx *db.DB, album *db.Album, trags map[string][]string, modTim
 	album.TagTitle, _ = tags.Read(trags, tags.AlbumTitle)
 	album.TagTitleUDec = decoded(album.TagTitle)
 	album.TagAlbumArtist, album.TagAlbumArtistCredit = tags.Read(trags, tags.AlbumArtist)
-	album.TagBrainzID = normtag.Get(trags, normtag.MusicBrainzReleaseID)
+	album.TagBrainzID = tags.MusicBrainzID(normtag.Get(trags, normtag.MusicBrainzReleaseID))
 	album.TagYear = 0
 	if v, _ := tags.Read(trags, tags.Year); v != "" {
 		album.TagYear = tags.ParseDate(v).Year()
@@ -669,7 +669,7 @@ func populateTrack(tx *db.DB, scanEmbeddedCover bool, album *db.Album, track *db
 	track.TagComposer, track.TagComposerCredit = tags.Read(trags, tags.Composer)
 	track.TagTrackNumber = tags.ParseInt(normtag.Get(trags, normtag.TrackNumber))
 	track.TagDiscNumber = tags.ParseInt(normtag.Get(trags, normtag.DiscNumber))
-	track.TagBrainzID = normtag.Get(trags, normtag.MusicBrainzRecordingID)
+	track.TagBrainzID = tags.MusicBrainzID(normtag.Get(trags, normtag.MusicBrainzRecordingID))
 	track.TagYear = 0
 	if v, _ := tags.Read(trags, tags.Year); v != "" {
 		track.TagYear = tags.ParseDate(v).Year()
@@ -709,7 +709,7 @@ func populateArtist(tx *db.DB, artistName, musicBrainzID string) (*db.Artist, er
 		var artist db.Artist
 		return &artist, tx.
 			Where(db.Artist{Name: artistName}).
-			Order("id ASC").
+			Order("music_brainz_id = '' ASC, id ASC").
 			Attrs(db.Artist{NameUDec: nameUDec}).
 			FirstOrCreate(&artist).
 			Error

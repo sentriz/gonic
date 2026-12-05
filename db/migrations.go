@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/jinzhu/gorm"
 	"go.senan.xyz/gonic/fileutil"
@@ -107,6 +108,7 @@ func (db *DB) Migrate(ctx MigrationContext) error {
 		construct(ctx, "202609241500", migrateTrackISRCUniquePerTrack),
 		construct(ctx, "202610081200", migrateClearNegativeAudioProperties),
 		construct(ctx, "202610221200", migrateAddAudioProperties),
+		construct(ctx, "202612051200", migrateClearInvalidMusicBrainzIDs),
 	}
 
 	return gormigrate.
@@ -1134,4 +1136,29 @@ func migrateClearNegativeAudioProperties(tx *gorm.DB, _ MigrationContext) error 
 
 func migrateAddAudioProperties(tx *gorm.DB, _ MigrationContext) error {
 	return tx.AutoMigrate(Track{}, PodcastEpisode{}).Error
+}
+
+func migrateClearInvalidMusicBrainzIDs(tx *gorm.DB, _ MigrationContext) error {
+	// some taggers write non musicbrainz ids, like numeric discogs ids, into the musicbrainz id tags
+	for _, c := range []struct{ table, column string }{
+		{"artists", "music_brainz_id"},
+		{"artist_infos", "music_brainz_id"},
+		{"albums", "tag_brainz_id"},
+		{"album_infos", "music_brainz_id"},
+		{"tracks", "tag_brainz_id"},
+	} {
+		var mbids []string
+		if err := tx.Table(c.table).Where(c.column+" != ''").Pluck("DISTINCT "+c.column, &mbids).Error; err != nil {
+			return fmt.Errorf("select %s mbids: %w", c.table, err)
+		}
+		for _, mbid := range mbids {
+			if _, err := uuid.Parse(mbid); err == nil {
+				continue
+			}
+			if err := tx.Exec("UPDATE "+c.table+" SET "+c.column+"='' WHERE "+c.column+"=?", mbid).Error; err != nil {
+				return fmt.Errorf("clear %s mbid: %w", c.table, err)
+			}
+		}
+	}
+	return nil
 }

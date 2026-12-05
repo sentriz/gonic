@@ -353,6 +353,24 @@ func TestArtistMusicBrainzID(t *testing.T) {
 		assert.Equal(t, mbidA, after.MusicBrainzID)
 	})
 
+	t.Run("untagged prefers a row with an mbid over an older blank row", func(t *testing.T) {
+		t.Parallel()
+		m := mockfs.New(t)
+
+		setArtist(m, "a/album/track.flac", "Foo", mbidB)
+		setArtist(m, "b/album/track.flac", "Foo", mbidA)
+		m.ScanAndClean()
+
+		require.NoError(t, m.DB().Model(db.Artist{}).Where("music_brainz_id=?", mbidB).Update("music_brainz_id", "").Error)
+		setArtist(m, "a/album/track.flac", "Foo", "1234567")
+		m.ScanAndClean()
+
+		var foos []*db.Artist
+		require.NoError(t, m.DB().Where("name=?", "Foo").Find(&foos).Error)
+		require.Len(t, foos, 1)
+		assert.Equal(t, mbidA, foos[0].MusicBrainzID)
+	})
+
 	t.Run("within-track propagation disambiguates same-name credits", func(t *testing.T) {
 		t.Parallel()
 		m := mockfs.New(t)

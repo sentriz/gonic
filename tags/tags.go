@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/araddon/dateparse"
 	"go.senan.xyz/wrtag/tags/normtag"
@@ -161,11 +162,19 @@ func ReadCredits(t Tags, spec *Spec, setting MultiValueSetting) []Credited {
 			e.ValueCredit = credits[i]
 		}
 		if len(musicBrainzIDs) == len(values) {
-			e.MusicBrainzID = musicBrainzIDs[i]
+			e.MusicBrainzID = MusicBrainzID(musicBrainzIDs[i])
 		}
 		out = append(out, e)
 	}
 	return out
+}
+
+func MusicBrainzID(s string) string {
+	id, err := uuid.Parse(s)
+	if err != nil {
+		return ""
+	}
+	return id.String()
 }
 
 func Read(t Tags, spec *Spec) (value, valueCredit string) {
