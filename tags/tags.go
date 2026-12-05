@@ -212,7 +212,7 @@ func readKey(t Tags, key string, setting MultiValueSetting) []string {
 	var values []string
 	for _, v := range normtag.Values(t, key) {
 		var parts = []string{v}
-		if setting.Mode == Delim {
+		if setting.Mode == Delim && setting.Delim != "" {
 			parts = strings.Split(v, setting.Delim)
 		}
 		for _, p := range parts {
@@ -240,10 +240,9 @@ func ParseBool(in string) bool {
 }
 
 func ParseDB(in string) float32 {
-	in = strings.ToLower(in)
-	in = strings.TrimSuffix(in, " db")
+	in = strings.TrimSpace(strings.ToLower(in))
 	in = strings.TrimSuffix(in, "db")
-	return ParseFloat(in)
+	return ParseFloat(strings.TrimSpace(in))
 }
 
 func ParseInt(in string) int {

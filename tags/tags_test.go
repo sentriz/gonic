@@ -174,3 +174,32 @@ func TestRead(t *testing.T) {
 		})
 	}
 }
+
+func TestReadKeyEmptyDelimDoesNotSplitCharacters(t *testing.T) {
+	t.Parallel()
+
+	got := ReadValues(Tags{normtag.Artist: {"Daft Punk"}}, Artist, MultiValueSetting{Mode: Delim, Delim: ""})
+	assert.Equal(t, []string{"Daft Punk"}, got)
+}
+
+func TestParseDB(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		in   string
+		want float32
+	}{
+		{"-6.50 dB", -6.5},
+		{" -6.50 dB ", -6.5},
+		{"-6.50  dB", -6.5},
+		{"+3.25DB", 3.25},
+		{" -4.2 ", -4.2},
+		{"", 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.in, func(t *testing.T) {
+			t.Parallel()
+			assert.InDelta(t, tt.want, ParseDB(tt.in), 1e-5)
+		})
+	}
+}
