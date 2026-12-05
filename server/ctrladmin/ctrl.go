@@ -9,17 +9,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html/template"
 	"log"
 	"net/http"
 	"net/url"
-	"reflect"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/dustin/go-humanize"
 	"github.com/gorilla/sessions"
-	"github.com/philippta/go-template/html/template"
 	"github.com/sentriz/gormstore"
 
 	"go.senan.xyz/gonic"
@@ -326,7 +325,7 @@ func funcMap() template.FuncMap {
 		},
 		"dateHuman": humanize.Time,
 		"base64":    base64.StdEncoding.EncodeToString,
-		"props": func(parent any, values ...any) map[string]any {
+		"props": func(values ...any) map[string]any {
 			if len(values)%2 != 0 {
 				panic("uneven number of key/value pairs")
 			}
@@ -335,16 +334,7 @@ func funcMap() template.FuncMap {
 				k, v := fmt.Sprint(values[i]), values[i+1]
 				props[k] = v
 			}
-			var merged = map[string]any{}
-			if v := reflect.Indirect(reflect.ValueOf(parent)); v.Kind() == reflect.Struct {
-				for f, fv := range v.Fields() {
-					if f.IsExported() {
-						merged[f.Name] = fv.Interface()
-					}
-				}
-			}
-			merged["Props"] = props
-			return merged
+			return props
 		},
 	}
 }

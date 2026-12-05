@@ -1,15 +1,15 @@
-{{ component "layout" . }}
-{{ component "layout_user" . }}
+{{ template "layout_start" . }}
+{{ template "layout_user" . }}
 
-{{ component "block" (props .
+{{ template "block_start" (props
     "Icon" "user"
     "Name" (printf "changing %s's username" .SelectedUser.Name)
 ) }}
+{{ template "block_body" . }}
     <form class="flex flex-col md:flex-row gap-2 items-end" action="{{ printf "/admin/change_username_do?user=%s" .SelectedUser.Name | path }}" method="post">
         <input type="text" id="username" name="username" placeholder="new username">
         <input type="submit" value="change">
     </form>
-{{ end }}
+{{ template "block_end" . }}
 
-{{ end }}
-{{ end }}
+{{ template "layout_end" . }}

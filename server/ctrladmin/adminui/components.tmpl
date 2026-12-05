@@ -1,39 +1,43 @@
-{{ define "block" }}
+{{ define "block_start" }}
     <div class="border-b-2 border-r-2 border-gray-300/80 bg-gray-50 p-4">
         <div class="inline-flex items-center gap-x-3">
-            <span class="text-gray-500/80 w-4">{{ component "icon" .Props.Icon }}{{ end }}</span>
-            <span class="text-gray-900 font-bold">{{ .Props.Name }}</span>
+            <span class="text-gray-500/80 w-4">{{ template "icon" .Icon }}</span>
+            <span class="text-gray-900 font-bold">{{ .Name }}</span>
         </div>
         <hr class="border-gray-200 my-1" />
-        {{ if .Props.Desc }}
-            <div class="font-medium text-gray-500 max-w-[700px]">{{ .Props.Desc }}</div>
+        {{ if .Desc }}
+            <div class="font-medium text-gray-500 max-w-[700px]">{{ .Desc }}</div>
         {{ end }}
+{{ end }}
+
+{{ define "block_body" }}
         <div class="mt-3 max-w-[700px] ml-auto space-y-2 text-right">
-            {{ slot }}
+{{ end }}
+
+{{ define "block_end" }}
         </div>
     </div>
 {{ end }}
 
 {{ define "link" }}
-    <a class="text-blue-500" href="{{ .Props.To }}">{{ slot }}<span class="hidden md:inline">&#8230;</span></a>
+    <a class="text-blue-500" href="{{ .To }}">{{ .Text }}<span class="hidden md:inline">&#8230;</span></a>
 {{ end }}
 
 {{ define "ext_link" }}
-    <a class="text-blue-500" href="{{ .Props.To }}" target="_blank" rel="noopener noreferrer">{{ slot }}</a>
+    <a class="text-blue-500" href="{{ .To }}" target="_blank" rel="noopener noreferrer">{{ .Text }}</a>
 {{ end }}
 
 {{ define "layout_user" }}
     <div class="px-4 text-gray-500 text-right whitespace-nowrap">
         welcome {{ .User.Name }}
         &#124;
-        {{ component "link" (props . "To" (path "/admin/home")) }}home{{ end }}
+        {{ template "link" (props "To" (path "/admin/home") "Text" "home") }}
         &#124;
-        {{ component "link" (props . "To" (path "/admin/logout")) }}logout{{ end }}
+        {{ template "link" (props "To" (path "/admin/logout") "Text" "logout") }}
     </div>
-    {{ slot }}
 {{ end }}
 
-{{ define "layout" }}
+{{ define "layout_start" }}
 <!doctype html>
 <html>
     <head>
@@ -75,16 +79,18 @@
                 {{ $colour := "bg-green-200 dark:bg-green-900" }}
                 {{ if eq $flash.Type "warning" }}{{ $colour = "bg-red-200 dark:bg-red-900" }}{{ end }}
                 <div class="p-4 shadow-xs {{ $colour }} inline-flex items-center gap-x-3 w-full">
-                    <span class="text-gray-500/80 w-5">{{ component "icon" "circle-info" }}{{ end }}</span>
+                    <span class="text-gray-500/80 w-5">{{ template "icon" "circle-info" }}</span>
                     <span>{{ $flash.Message }}</span>
                 </div>
             {{ end }}
-            {{ slot }}
+{{ end }}
+
+{{ define "layout_end" }}
             <div class="px-5 text-right whitespace-nowrap">
                 <span class="text-gray-500">v{{ .Version }}</span>
                 senan kelly, 2020
                 <span class="text-gray-500">&#124;</span>
-                {{ component "ext_link" (props . "To" "https://github.com/sentriz/gonic") }}github{{ end }}
+                {{ template "ext_link" (props "To" "https://github.com/sentriz/gonic" "Text" "github") }}
             </div>
         </div>
     </body>

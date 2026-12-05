@@ -1,10 +1,11 @@
-{{ component "layout" . }}
-{{ component "layout_user" . }}
+{{ template "layout_start" . }}
+{{ template "layout_user" . }}
 
-{{ component "block" (props .
+{{ template "block_start" (props
     "Icon" "user"
     "Name" (printf "changing %s's avatar" .SelectedUser.Name)
 ) }}
+{{ template "block_body" . }}
     <div class="flex flex-col gap-2 items-end">
     {{ if ne (len .SelectedUser.Avatar) 0 }}
         <img class="h-[8rem] w-[8rem] object-cover" src="data:image/jpg;base64,{{ .SelectedUser.Avatar | base64 }}" />
@@ -19,7 +20,6 @@
         </div>
     </form>
     </div>
-{{ end }}
+{{ template "block_end" . }}
 
-{{ end }}
-{{ end }}
+{{ template "layout_end" . }}

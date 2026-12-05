@@ -1,11 +1,12 @@
-{{ component "layout" . }}
-{{ component "layout_user" . }}
+{{ template "layout_start" . }}
+{{ template "layout_user" . }}
 
-{{ component "block" (props .
+{{ template "block_start" (props
     "Icon" "user"
     "Name" "update last.fm settings"
-    "Desc" "you can get an api key from last.fm here <a class='text-blue-500' href='https://www.last.fm/api/account/create' target='_blank' rel='noopener noreferrer'>here</a>. note, only the <span class='italic text-gray-800'>application name</span> field is required"
 ) }}
+    <div class="font-medium text-gray-500 max-w-[700px]">you can get an api key from last.fm here <a class='text-blue-500' href='https://www.last.fm/api/account/create' target='_blank' rel='noopener noreferrer'>here</a>. note, only the <span class='italic text-gray-800'>application name</span> field is required</div>
+{{ template "block_body" . }}
     <div class="text-left pt-3">
     <form class="flex flex-col gap-2" action="{{ path "/admin/update_lastfm_api_key_do" }}" method="post">
         <div class="text-gray-900 font-bold" for="api_key">api key</div>
@@ -20,7 +21,6 @@
         </div>
     </form>
     </div>
-{{ end }}
+{{ template "block_end" . }}
 
-{{ end }}
-{{ end }}
+{{ template "layout_end" . }}
