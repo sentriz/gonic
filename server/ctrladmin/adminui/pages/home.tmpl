@@ -2,6 +2,14 @@
 {{ component "layout_user" . }}
 
 {{ component "block" (props .
+    "Icon" "key"
+    "Name" "api keys"
+    "Desc" "connect opensubsonic clients without sharing your password"
+) }}
+    {{ component "link" (props . "To" (path "/admin/api_keys")) }}manage your api keys{{ end }}
+{{ end }}
+
+{{ component "block" (props .
     "Icon" "chart-pie"
     "Name" "stats"
     "Desc" "total items found in all watched folders"

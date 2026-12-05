@@ -108,3 +108,70 @@ func TestUpdateLastFMLanguage(t *testing.T) {
 		})
 	}
 }
+
+func TestAPIKeyManagement(t *testing.T) {
+	t.Parallel()
+
+	dbc, err := db.NewMock(deps.DBDriverOptions())
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, dbc.Close()) })
+	user := db.User{Name: "alice", Password: "password"}
+	require.NoError(t, dbc.Create(&user).Error)
+	admin, err := dbc.GetUserByName("admin")
+	require.NoError(t, err)
+	controller := &Controller{dbc: dbc}
+	request := func(user *db.User, form url.Values) *http.Request {
+		req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		return req.WithContext(context.WithValue(req.Context(), CtxUser, user))
+	}
+
+	invalid := controller.ServeCreateAPIKeyDo(request(&user, url.Values{"name": {" "}}))
+	require.NotEmpty(t, invalid.flashW)
+	created := controller.ServeCreateAPIKeyDo(request(&user, url.Values{"name": {"phone <test>"}}))
+	require.Empty(t, created.err)
+	require.NotEmpty(t, created.data.NewAPIKey)
+	key := created.data.NewAPIKey
+	authenticated, err := dbc.GetUserByAPIKey(key)
+	require.NoError(t, err)
+	require.Equal(t, user.ID, authenticated.ID)
+	require.Len(t, created.data.APIKeys, 1)
+	id := created.data.APIKeys[0].ID
+
+	render := respHandler(adminui.TemplatesFS, func(path string) string { return "/gonic" + path })
+	page := httptest.NewRecorder()
+	render(func(_ *http.Request) *Response { return created }).ServeHTTP(page, request(&user, nil))
+	require.Equal(t, http.StatusOK, page.Code)
+	require.Equal(t, "no-store", page.Header().Get("Cache-Control"))
+	require.Contains(t, page.Body.String(), key)
+	require.Contains(t, page.Body.String(), "phone &lt;test&gt;")
+	require.Contains(t, page.Body.String(), "/gonic/admin/revoke_api_key_do")
+	require.NotContains(t, page.Body.String(), created.data.APIKeys[0].Hash)
+
+	list := controller.ServeAPIKeys(request(&user, nil))
+	require.Empty(t, list.err)
+	require.Empty(t, list.data.NewAPIKey)
+	require.Len(t, list.data.APIKeys, 1)
+	otherList := controller.ServeAPIKeys(request(admin, nil))
+	require.Empty(t, otherList.err)
+	require.Empty(t, otherList.data.APIKeys)
+
+	otherRevoke := controller.ServeRevokeAPIKeyDo(request(admin, url.Values{"id": {fmt.Sprint(id)}}))
+	require.Equal(t, http.StatusNotFound, otherRevoke.code)
+	authenticated, err = dbc.GetUserByAPIKey(key)
+	require.NoError(t, err)
+	require.NotNil(t, authenticated)
+	for _, id := range []string{"", "bad", "0", "-1"} {
+		invalid := controller.ServeRevokeAPIKeyDo(request(&user, url.Values{"id": {id}}))
+		require.Equal(t, http.StatusBadRequest, invalid.code)
+	}
+	revoked := controller.ServeRevokeAPIKeyDo(request(&user, url.Values{"id": {fmt.Sprint(id)}}))
+	require.Empty(t, revoked.err)
+	require.Equal(t, "/admin/api_keys", revoked.redirect)
+	authenticated, err = dbc.GetUserByAPIKey(key)
+	require.NoError(t, err)
+	require.Nil(t, authenticated)
+	list = controller.ServeAPIKeys(request(&user, nil))
+	require.Empty(t, list.err)
+	require.Empty(t, list.data.APIKeys)
+}

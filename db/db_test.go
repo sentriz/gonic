@@ -5,6 +5,7 @@ import (
 	"log"
 	"math/rand"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -38,6 +39,54 @@ func TestGetSetting(t *testing.T) {
 	actual, err = testDB.GetSetting(key)
 	require.NoError(t, err)
 	require.Equal(t, value, actual)
+}
+
+func TestAPIKeyLifecycle(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "gonic.db")
+	dbc, err := New(path, deps.DBDriverOptions(), false)
+	require.NoError(t, err)
+	require.NoError(t, dbc.Migrate(MigrationContext{}))
+	user := User{Name: "alice", Password: "password"}
+	require.NoError(t, dbc.Create(&user).Error)
+	key, err := dbc.CreateAPIKey(user.ID, "phone")
+	require.NoError(t, err)
+	require.Less(t, len(key), 2048)
+	otherKey, err := dbc.CreateAPIKey(user.ID, "desktop")
+	require.NoError(t, err)
+	require.NotEqual(t, key, otherKey)
+	var record APIKey
+	require.NoError(t, dbc.Where("user_id=?", user.ID).First(&record).Error)
+	require.NotContains(t, record.Hash, key)
+	require.NoError(t, dbc.Close())
+
+	dbc, err = New(path, deps.DBDriverOptions(), false)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, dbc.Close()) })
+	require.NoError(t, dbc.Migrate(MigrationContext{}))
+	user.Name, user.Password = "renamed", "changed"
+	require.NoError(t, dbc.Save(&user).Error)
+	found, err := dbc.GetUserByAPIKey(key)
+	require.NoError(t, err)
+	require.Equal(t, user.ID, found.ID)
+	require.Equal(t, user.Name, found.Name)
+
+	require.NoError(t, dbc.Delete(&record).Error)
+	found, err = dbc.GetUserByAPIKey(key)
+	require.NoError(t, err)
+	require.Nil(t, found)
+	found, err = dbc.GetUserByAPIKey(otherKey)
+	require.NoError(t, err)
+	require.NotNil(t, found)
+
+	require.NoError(t, dbc.Delete(&user).Error)
+	found, err = dbc.GetUserByAPIKey(otherKey)
+	require.NoError(t, err)
+	require.Nil(t, found)
+	var keys []APIKey
+	require.NoError(t, dbc.Where("user_id=?", user.ID).Find(&keys).Error)
+	require.Empty(t, keys)
 }
 
 func TestPreloadManyRows(t *testing.T) {

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"encoding/xml"
 	"fmt"
 	"io"
 	"log"
@@ -22,15 +23,16 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.senan.xyz/wrtag/tags/normtag"
 
-	_ "go.senan.xyz/gonic/deps"
-
 	"go.senan.xyz/gonic"
 	"go.senan.xyz/gonic/db"
+	"go.senan.xyz/gonic/deps"
+	"go.senan.xyz/gonic/handlerutil"
 	"go.senan.xyz/gonic/infocache/albuminfocache"
 	"go.senan.xyz/gonic/infocache/artistinfocache"
 	"go.senan.xyz/gonic/mockfs"
 	playlistp "go.senan.xyz/gonic/playlist"
 	"go.senan.xyz/gonic/server/ctrlsubsonic/params"
+	"go.senan.xyz/gonic/server/ctrlsubsonic/spec"
 	"go.senan.xyz/gonic/transcode"
 )
 
@@ -544,4 +546,146 @@ func TestParams(t *testing.T) {
 	require.NoError(t, err)
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	handler.ServeHTTP(nil, r)
+}
+
+func TestAuthentication(t *testing.T) {
+	t.Parallel()
+
+	dbc, err := db.NewMock(deps.DBDriverOptions())
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, dbc.Close()) })
+	user, err := dbc.GetUserByName("admin")
+	require.NoError(t, err)
+	key, err := dbc.CreateAPIKey(user.ID, "phone")
+	require.NoError(t, err)
+	revoked, err := dbc.CreateAPIKey(user.ID, "revoked")
+	require.NoError(t, err)
+	require.NoError(t, dbc.Where("name=?", "revoked").Delete(&db.APIKey{}).Error)
+
+	handler := handlerutil.Chain(withParams, withRequiredParams, withUser(dbc))(
+		resp(func(r *http.Request) *spec.Response {
+			authenticated := r.Context().Value(CtxUser).(*db.User)
+			require.Equal(t, user.ID, authenticated.ID)
+			return (&Controller{}).ServeGetOpenSubsonicExtensions(r)
+		}),
+	)
+	for _, tc := range []struct {
+		name, query string
+		code        int
+	}{
+		{"api key", "apiKey=" + key, 0},
+		{"invalid api key", "apiKey=invalid", 44},
+		{"empty api key", "apiKey=", 44},
+		{"revoked api key", "apiKey=" + revoked, 44},
+		{"api key with username", "apiKey=" + key + "&u=admin", 43},
+		{"api key with empty username", "apiKey=" + key + "&u=", 43},
+		{"invalid key with username", "apiKey=invalid&u=admin", 43},
+		{"api key with password", "apiKey=" + key + "&p=admin", 43},
+		{"api key with token", "apiKey=" + key + "&t=token", 43},
+		{"api key with salt", "apiKey=" + key + "&s=salt", 43},
+		{"api key with empty password", "apiKey=" + key + "&p=", 43},
+		{"api key with empty token", "apiKey=" + key + "&t=", 43},
+		{"api key with empty salt", "apiKey=" + key + "&s=", 43},
+		{"empty api key with password", "apiKey=&u=admin&p=admin", 43},
+		{"empty api key with token", "apiKey=&u=admin&t=3042d7230c565a47d72a21d39759cb3d&s=salt", 43},
+		{"password", "u=admin&p=admin", 0},
+		{"encoded password", "u=admin&p=enc:61646d696e", 0},
+		{"token", "u=admin&t=3042d7230c565a47d72a21d39759cb3d&s=salt", 0},
+		{"conflicting password and token", "u=admin&p=admin&t=token&s=salt", 43},
+		{"conflicting password and salt", "u=admin&p=admin&s=salt", 43},
+		{"password with empty token", "u=admin&p=admin&t=", 43},
+		{"password with empty salt", "u=admin&p=admin&s=", 43},
+		{"token with empty password", "u=admin&p=&t=3042d7230c565a47d72a21d39759cb3d&s=salt", 43},
+		{"missing credentials", "", 10},
+		{"missing password", "u=admin", 10},
+		{"empty username", "u=&p=admin", 40},
+		{"missing salt", "u=admin&t=token", 10},
+		{"missing token", "u=admin&s=salt", 10},
+		{"empty salt", "u=admin&t=token&s=", 40},
+		{"less than 6 chars salt", "u=admin&t=token&s=1234", 40},
+		{"empty token", "u=admin&t=&s=salt", 40},
+		{"wrong password", "u=admin&p=wrong", 40},
+		{"wrong token", "u=admin&t=wrong&s=salt", 40},
+		{"wrong salt", "u=admin&t=3042d7230c565a47d72a21d39759cb3d&s=wrongwrong", 40},
+		{"unknown user", "u=nobody&p=admin", 40},
+	} {
+		t.Parallel()
+		t.Run(tc.name, func(t *testing.T) {
+			for _, format := range []string{"json", "xml"} {
+				for _, transport := range []string{"query", "form", "mixed"} {
+					query := tc.query + "&c=test&f=" + format
+					req := httptest.NewRequest(http.MethodGet, "/ping?"+query, nil)
+					if transport != "query" {
+						form, err := url.ParseQuery(query)
+						require.NoError(t, err)
+						queryParams := url.Values{}
+						if transport == "mixed" {
+							for _, key := range []string{"apiKey", "p"} {
+								if form.Has(key) {
+									queryParams[key] = form[key]
+									form.Del(key)
+								}
+							}
+						}
+						req = httptest.NewRequest(http.MethodPost, "/ping?"+queryParams.Encode(), strings.NewReader(form.Encode()))
+						req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+					}
+					rr := httptest.NewRecorder()
+					handler.ServeHTTP(rr, req)
+					require.Equal(t, http.StatusOK, rr.Code)
+					var response spec.Response
+					if format == "json" {
+						var envelope struct {
+							Response spec.Response `json:"subsonic-response"`
+						}
+						require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &envelope))
+						response = envelope.Response
+					} else {
+						require.NoError(t, xml.Unmarshal(rr.Body.Bytes(), &response))
+					}
+					if tc.code != 0 {
+						require.Equal(t, "failed", response.Status, rr.Body.String())
+						require.NotNil(t, response.Error)
+						require.Equal(t, tc.code, response.Error.Code, rr.Body.String())
+					} else {
+						require.Equal(t, "ok", response.Status, rr.Body.String())
+						require.Nil(t, response.Error)
+						require.Contains(t, *response.OpenSubsonicExtensions,
+							spec.OpenSubsonicExtension{Name: "apiKeyAuthentication", Versions: []int{1}})
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestAuthenticationDatabaseError(t *testing.T) {
+	t.Parallel()
+
+	for _, query := range []string{"apiKey=key", "u=admin&p=admin"} {
+		t.Run(query, func(t *testing.T) {
+			t.Parallel()
+
+			dbc, err := db.NewMock(deps.DBDriverOptions())
+			require.NoError(t, err)
+			require.NoError(t, dbc.Close())
+			handler := handlerutil.Chain(withParams, withRequiredParams, withUser(dbc))(
+				http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
+					t.Error("authentication must not continue after a database error")
+				}),
+			)
+			req := httptest.NewRequest(http.MethodGet, "/ping?c=test&f=json&"+query, nil)
+			rr := httptest.NewRecorder()
+			handler.ServeHTTP(rr, req)
+
+			var envelope struct {
+				Response spec.Response `json:"subsonic-response"`
+			}
+			require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &envelope))
+			require.Equal(t, "failed", envelope.Response.Status)
+			require.NotNil(t, envelope.Response.Error)
+			require.Equal(t, 0, envelope.Response.Error.Code)
+			require.Contains(t, envelope.Response.Error.Message, "error finding user:")
+		})
+	}
 }

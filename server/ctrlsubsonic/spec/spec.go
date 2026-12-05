@@ -128,12 +128,16 @@ func NewResponse() *Response {
 // 30  incompatible subsonic rest protocol version. server must upgrade
 // 40  wrong username or password
 // 41  token authentication not supported for ldap users
+// 42  provided authentication mechanism not supported
+// 43  multiple conflicting authentication mechanisms provided
+// 44  invalid api key
 // 50  user is not authorized for the given operation
 // 60  the trial period for the subsonic server is over
 // 70  the requested data was not found
 type Error struct {
 	Code    int    `xml:"code,attr"    json:"code"`
 	Message string `xml:"message,attr" json:"message"`
+	HelpURL string `xml:"helpUrl,attr,omitempty" json:"helpUrl,omitempty"`
 }
 
 func NewError(code int, message string, a ...any) *Response {
