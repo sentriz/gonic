@@ -10,9 +10,48 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"go.senan.xyz/gonic/db"
+	"go.senan.xyz/gonic/deps"
 	"go.senan.xyz/gonic/scanner"
 	"go.senan.xyz/gonic/server/ctrlsubsonic/spec"
 )
+
+func BenchmarkSearchThree(b *testing.B) {
+	dbc, err := db.NewMock(deps.DBDriverOptions())
+	require.NoError(b, err)
+	b.Cleanup(func() { require.NoError(b, dbc.Close()) })
+	require.NoError(b, dbc.Exec(`
+		WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM c WHERE i<1000)
+		INSERT INTO artists (id, name) SELECT i, 'artist '||i FROM c`).Error)
+	require.NoError(b, dbc.Exec(`
+		WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM c WHERE i<10000)
+		INSERT INTO albums (id, root_dir, right_path, tag_title, cover)
+		SELECT i, 'music', 'album '||i, 'album '||i, 'cover.jpg' FROM c`).Error)
+	require.NoError(b, dbc.Exec(`
+		INSERT INTO album_credits (album_id, artist_id, role)
+		SELECT id, (id-1)/10+1, 'albumartist' FROM albums`).Error)
+	require.NoError(b, dbc.Exec(`
+		WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM c WHERE i<50000)
+		INSERT INTO tracks (id, album_id, filename, tag_title, length)
+		SELECT i, (i-1)/5+1, 'track '||i||'.flac', 'track '||i, 180 FROM c`).Error)
+	require.NoError(b, dbc.Exec(`
+		INSERT INTO track_credits (track_id, artist_id, role)
+		SELECT id, (album_id-1)/10+1, 'artist' FROM tracks`).Error)
+	var user db.User
+	require.NoError(b, dbc.First(&user).Error)
+	c := &Controller{dbc: dbc}
+	for _, search := range []string{"artist", "missing", `""`} {
+		b.Run(search, func(b *testing.B) {
+			_, req := makeHTTPMock(url.Values{"query": {search}}, &user)
+			b.ReportAllocs()
+			b.ResetTimer()
+			for b.Loop() {
+				if res := c.ServeSearchThree(req); res.Error != nil {
+					b.Fatal(res.Error)
+				}
+			}
+		})
+	}
+}
 
 func TestValidUUID(t *testing.T) {
 	t.Parallel()

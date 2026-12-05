@@ -3,6 +3,8 @@ package ctrlsubsonic
 import (
 	"net/url"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestGetArtists(t *testing.T) {
@@ -88,6 +90,49 @@ func TestSearchThree(t *testing.T) {
 		query{url.Values{"query": {"albu*"}}, "q_prefix_albu", false},
 		query{url.Values{"query": {"artist-*"}}, "q_prefix_artist", false},
 	)
+}
+
+func TestSearchThreeArtistPage(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	for _, tc := range []struct {
+		name   string
+		params url.Values
+		names  []string
+		counts []int
+	}{
+		{
+			name:   "page",
+			params: url.Values{"query": {"artist"}, "artistOffset": {"1"}, "artistCount": {"2"}},
+			names:  []string{f.artistB.Name, f.artistC.Name},
+			counts: []int{3, 1},
+		},
+		{
+			name:   "folder_zero",
+			params: url.Values{"query": {"artist-a"}, "musicFolderId": {"0"}},
+			names:  []string{f.artistA.Name},
+			counts: []int{5},
+		},
+		{
+			name:   "folder_one",
+			params: url.Values{"query": {"artist"}, "musicFolderId": {"1"}},
+			names:  []string{f.artistA.Name, "Various Artists"},
+			counts: []int{1, 1},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			_, req := makeHTTPMock(tc.params, f.admin)
+			res := f.contr.ServeSearchThree(req)
+			require.Nil(t, res.Error)
+			require.NotNil(t, res.SearchResultThree)
+			require.Len(t, res.SearchResultThree.Artists, len(tc.names))
+			for i, artist := range res.SearchResultThree.Artists {
+				require.Equal(t, tc.names[i], artist.Name)
+				require.Equal(t, tc.counts[i], artist.AlbumCount)
+			}
+		})
+	}
 }
 
 func TestGetStarredTwo(t *testing.T) {
