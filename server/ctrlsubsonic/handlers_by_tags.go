@@ -237,9 +237,10 @@ func (c *Controller) ServeSearchThree(r *http.Request) *spec.Response {
 	default:
 		q = q.Where(`name LIKE ? OR name_u_dec LIKE ?`, fuzzy, fuzzy)
 	}
+	// Keep artists outermost so SQLite can filter and page before visiting all album credits.
 	q = q.
-		Joins("JOIN album_credits ON album_credits.artist_id=artists.id AND album_credits.role=?", db.RoleAlbumArtist).
-		Joins("JOIN albums ON albums.id=album_credits.album_id").
+		Joins("CROSS JOIN album_credits ON album_credits.artist_id=artists.id AND album_credits.role=?", db.RoleAlbumArtist).
+		Joins("CROSS JOIN albums ON albums.id=album_credits.album_id").
 		Scopes(spec.WithAlbumRootDir(musicFolder)).
 		Offset(params.GetOrInt("artistOffset", 0)).
 		Limit(params.GetOrInt("artistCount", 20))
