@@ -121,7 +121,7 @@ func NewAlbumByTags(a *AlbumRow, credits []*db.AlbumCredit) *Album {
 func NewTrackByTags(client string, t *TrackRow, album *db.Album) *TrackChild {
 	ret := &TrackChild{
 		ID:                 t.SID(),
-		Album:              album.TagTitle,
+		Album:              cmp.Or(t.TagAlbum, album.TagTitle),
 		AlbumID:            album.SID(),
 		Artists:            []*ArtistRef{},
 		DisplayArtist:      cmp.Or(t.TagTrackArtistCredit, t.TagTrackArtist),
