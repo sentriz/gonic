@@ -13,7 +13,7 @@ RUN  \
     --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH GOARM=${TARGETVARIANT#v} go build -o /out/ ./cmd/...
 
-FROM alpine:3.24
+FROM alpine:3.25
 LABEL org.opencontainers.image.source=https://github.com/sentriz/gonic
 RUN apk add -U --no-cache \
     ffmpeg \
