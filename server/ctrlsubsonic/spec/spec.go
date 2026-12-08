@@ -553,6 +553,7 @@ type LyricsList struct {
 }
 
 type StructuredLyrics struct {
+	Kind          string  `xml:"kind,attr,omitempty"           json:"kind,omitempty"`
 	Lang          string  `xml:"lang,attr"                    json:"lang"` // ISO 639 (or und, xxx if unknown)
 	Synced        bool    `xml:"synced,attr"                  json:"synced"`
 	Lines         []Lyric `xml:"line"                         json:"line"`
