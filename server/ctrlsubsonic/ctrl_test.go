@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	jd "github.com/josephburnett/jd/lib"
+	jd "github.com/josephburnett/jd/v2"
 	"github.com/stretchr/testify/require"
 	"go.senan.xyz/wrtag/tags/normtag"
 
@@ -511,7 +511,7 @@ func (f *fixture) run(t *testing.T, h handlerSubsonic, user *db.User, cases ...q
 			if err != nil {
 				t.Fatalf("parsing actual: %v", err)
 			}
-			diffOpts := []jd.Metadata{}
+			diffOpts := []jd.Option{}
 			if qc.listSet {
 				diffOpts = append(diffOpts, jd.SET)
 			}
