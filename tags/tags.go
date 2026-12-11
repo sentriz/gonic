@@ -230,6 +230,7 @@ func valid(spec *Spec, v string) bool {
 }
 
 func ParseFloat(in string) float32 {
+	in = strings.TrimSpace(in)
 	f, _ := strconv.ParseFloat(in, 32)
 	return float32(f)
 }
@@ -241,7 +242,7 @@ func ParseBool(in string) bool {
 
 func ParseDB(in string) float32 {
 	in = strings.ToLower(in)
-	in = strings.TrimSuffix(in, " db")
+	in = strings.TrimSpace(in)
 	in = strings.TrimSuffix(in, "db")
 	return ParseFloat(in)
 }
