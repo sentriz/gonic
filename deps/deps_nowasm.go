@@ -15,7 +15,7 @@ import (
 //nolint:gochecknoglobals
 var TagReader = ffprobe.Reader{}
 
-// DSNOptions returns SQLite DSN options for the mattn driver
+// DBDriverOptions returns SQLite DSN options for the mattn driver
 func DBDriverOptions() url.Values {
 	return url.Values{
 		"_busy_timeout": {"30000"},
