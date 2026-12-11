@@ -280,21 +280,13 @@ func (c *Controller) ServeSearchThree(r *http.Request) *spec.Response {
 		q = q.Where(`tracks.tag_brainz_id = ?`, query)
 	case isAll:
 	default:
-		// also match tracks on their artist, unless that artist is an album artist of the track's
-		// album: those are reachable through the artist results, and would bury compilation and
-		// guest appearances
 		q = q.Where(`tracks.tag_title LIKE ? OR tracks.tag_title_u_dec LIKE ? OR EXISTS (
 			SELECT 1 FROM track_credits
-				JOIN artists ON artists.id=track_credits.artist_id
-				WHERE track_credits.track_id=tracks.id AND track_credits.role=?
-					AND (artists.name LIKE ? OR artists.name_u_dec LIKE ?)
-					AND NOT EXISTS (
-						SELECT 1 FROM album_credits
-							WHERE album_credits.album_id=tracks.album_id
-								AND album_credits.artist_id=track_credits.artist_id
-								AND album_credits.role=?
-					)
-		)`, fuzzy, fuzzy, db.RoleArtist, fuzzy, fuzzy, db.RoleAlbumArtist)
+			JOIN artists ON artists.id=track_credits.artist_id
+			LEFT JOIN album_credits ON album_credits.album_id=tracks.album_id AND album_credits.artist_id=artists.id AND album_credits.role=?
+			WHERE track_credits.track_id=tracks.id AND track_credits.role=? AND album_credits.artist_id IS NULL
+				AND (artists.name LIKE ? OR artists.name_u_dec LIKE ?)
+		)`, fuzzy, fuzzy, db.RoleAlbumArtist, db.RoleArtist, fuzzy, fuzzy)
 	}
 	q = q.Offset(params.GetOrInt("songOffset", 0)).
 		Limit(params.GetOrInt("songCount", 20))
