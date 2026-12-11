@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -20,6 +21,7 @@ import (
 
 	"github.com/env25/mpdlrc/lrc"
 	"github.com/jinzhu/gorm"
+	"golang.org/x/text/language"
 
 	"go.senan.xyz/gonic/db"
 	"go.senan.xyz/gonic/fileutil"
@@ -48,7 +50,7 @@ func (c *Controller) ServeGetOpenSubsonicExtensions(_ *http.Request) *spec.Respo
 	sub.OpenSubsonicExtensions = &spec.OpenSubsonicExtensions{
 		{Name: "transcodeOffset", Versions: []int{1}},
 		{Name: "formPost", Versions: []int{1}},
-		{Name: "songLyrics", Versions: []int{1}},
+		{Name: "songLyrics", Versions: []int{1, 2}},
 		{Name: "topSongsByArtistId", Versions: []int{1}},
 		{Name: "transcoding", Versions: []int{1}},
 	}
@@ -537,7 +539,7 @@ func (c *Controller) ServeGetLyrics(r *http.Request) *spec.Response {
 		Value:  "",
 	}
 
-	lyrics, err := lyricsAll(track)
+	lyrics, err := c.lyricsAll(track, false)
 	if err != nil {
 		return spec.NewError(0, "get lyrics: %v", err)
 	}
@@ -590,7 +592,7 @@ func (c *Controller) ServeGetLyricsBySongID(r *http.Request) *spec.Response {
 		StructuredLyrics: []*spec.StructuredLyrics{},
 	}
 
-	structuredLyrics, err := lyricsAll(track)
+	structuredLyrics, err := c.lyricsAll(track, params.GetOrBool("enhanced", false))
 	if err != nil {
 		return spec.NewError(0, "get lyrics: %v", err)
 	}
@@ -600,7 +602,7 @@ func (c *Controller) ServeGetLyricsBySongID(r *http.Request) *spec.Response {
 	return sub
 }
 
-func lyricsAll(track db.Track) ([]*spec.StructuredLyrics, error) {
+func (c *Controller) lyricsAll(track db.Track, enhanced bool) ([]*spec.StructuredLyrics, error) {
 	var r []*spec.StructuredLyrics
 
 	fromTags, err := lyricsFromTags(track)
@@ -627,7 +629,108 @@ func lyricsAll(track db.Track) ([]*spec.StructuredLyrics, error) {
 		r = append(r, fromFileUnsynced)
 	}
 
+	if !enhanced {
+		return r, nil
+	}
+	if len(r) == 0 {
+		return []*spec.StructuredLyrics{}, nil
+	}
+
+	var hasMain bool
+	for _, lyrics := range r {
+		lyrics.Kind = "main"
+		hasMain = hasMain || lyricsHasText(lyrics)
+	}
+	if hasMain {
+		r = append(r, c.lyricsFromTranslations(track)...)
+	}
+
 	return r, nil
+}
+
+func lyricsHasText(lyrics *spec.StructuredLyrics) bool {
+	return lyrics != nil && slices.ContainsFunc(lyrics.Lines, func(line spec.Lyric) bool {
+		return strings.TrimSpace(line.Value) != ""
+	})
+}
+
+// Accept language, optional script and optional region (e.g. pt-BR or zh-Hant).
+var lyricsLanguageSuffix = regexp.MustCompile(`^[A-Za-z]{2,3}(-[A-Za-z]{4})?(-([A-Za-z]{2}|[0-9]{3}))?$`)
+
+// lyricsTranslationLanguage implements the <track>.<language>.lrc naming convention.
+// Use literal prefix matching rather than globbing: track names can contain
+// characters such as brackets, question marks and asterisks.
+func lyricsTranslationLanguage(stem, name string) (string, bool) {
+	suffix, ok := strings.CutPrefix(name, stem+".")
+	if !ok || !strings.HasSuffix(suffix, ".lrc") {
+		return "", false
+	}
+	code := strings.TrimSuffix(suffix, ".lrc")
+	if !lyricsLanguageSuffix.MatchString(code) {
+		return "", false
+	}
+	tag, err := language.Parse(code)
+	if err != nil {
+		return "", false
+	}
+	base, _, _ := tag.Raw()
+	if base.String() == "und" || base.String() == "xxx" {
+		return "", false
+	}
+	return tag.String(), true
+}
+
+// Translations are optional: a missing or unreadable sidecar must not prevent
+// clients from receiving the original lyrics.
+func (c *Controller) lyricsFromTranslations(track db.Track) []*spec.StructuredLyrics {
+	filePath := track.AbsPath()
+	fileDir := filepath.Dir(filePath)
+	fileName := strings.TrimSuffix(filepath.Base(filePath), filepath.Ext(filePath))
+	entries, err := os.ReadDir(fileDir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		log.Printf("lyrics: read translation directory %q: %v", fileDir, err)
+		return nil
+	}
+
+	// An LRC belonging to another audio file is not a translation, even if
+	// that file's stem ends in a valid language code.
+	audioStems := make(map[string]bool)
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.IsDir() || !strings.HasPrefix(name, fileName+".") {
+			continue
+		}
+		if c.tagReader.CanRead(filepath.Join(fileDir, name)) {
+			audioStems[strings.TrimSuffix(name, filepath.Ext(name))] = true
+		}
+	}
+
+	var result []*spec.StructuredLyrics
+	seen := make(map[string]bool)
+	for _, entry := range entries {
+		name := entry.Name()
+		lang, ok := lyricsTranslationLanguage(fileName, name)
+		if !ok || seen[lang] || !entry.Type().IsRegular() || audioStems[strings.TrimSuffix(name, ".lrc")] {
+			continue
+		}
+		path := filepath.Join(fileDir, name)
+		lyrics, err := lyricsFromLRC(track, path)
+		if err != nil {
+			log.Printf("lyrics: read translation %q: %v", path, err)
+			continue
+		}
+		if !lyricsHasText(lyrics) {
+			continue
+		}
+		lyrics.Lang = lang
+		lyrics.Kind = "translation"
+		result = append(result, lyrics)
+		seen[lang] = true
+	}
+	return result
 }
 
 func lyricsFromTags(track db.Track) (*spec.StructuredLyrics, error) {
@@ -681,7 +784,11 @@ func lyricsFromFile(track db.Track) (*spec.StructuredLyrics, error) {
 	fileDir := filepath.Dir(filePath)
 	fileName := strings.TrimSuffix(filepath.Base(filePath), filepath.Ext(filePath))
 
-	file, err := os.Open(filepath.Join(fileDir, fileName+".lrc"))
+	return lyricsFromLRC(track, filepath.Join(fileDir, fileName+".lrc"))
+}
+
+func lyricsFromLRC(track db.Track, path string) (*spec.StructuredLyrics, error) {
+	file, err := os.Open(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}

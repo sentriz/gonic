@@ -174,6 +174,21 @@ music
             └── folder.jpg
 ```
 
+## lyrics
+
+gonic reads synchronized lyrics from `.lrc` files next to the audio files. to add translations, use the same filename with a language suffix:
+
+```
+Song.flac
+Song.lrc
+Song.pt-BR.lrc
+Song.zh-Hant.lrc
+```
+
+the language suffix is a two- or three-letter language code, optionally followed by a script and/or region. translated lyrics are available to OpenSubsonic clients requesting `getLyricsBySongId` with `enhanced=true` (`songLyrics` version 2). the original lyrics must contain text and can come from tags, an `.lrc` file or a `.txt` file.
+
+if a translation filename is also the original lyrics for another audio file (e.g. `Song.pt-BR.flac`), that audio file takes precedence. when multiple filenames resolve to the same language, the first non-empty translation in filename order is used.
+
 ## ignoring folders
 
 to exclude a folder and everything beneath it from scanning, create an empty file named `.gonicignore` inside it.
