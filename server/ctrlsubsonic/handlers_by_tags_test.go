@@ -87,6 +87,9 @@ func TestSearchThree(t *testing.T) {
 		// trailing * is treated as a prefix wildcard (iSub and similar clients)
 		query{url.Values{"query": {"albu*"}}, "q_prefix_albu", false},
 		query{url.Values{"query": {"artist-*"}}, "q_prefix_artist", false},
+		query{url.Values{"query": {"artist"}, "artistOffset": {"1"}, "artistCount": {"2"}}, "q_artist_page", false},
+		query{url.Values{"query": {"artist-a"}, "musicFolderId": {"0"}}, "q_artist_a_folder_0", false},
+		query{url.Values{"query": {"artist"}, "musicFolderId": {"1"}}, "q_artist_folder_1", false},
 	)
 }
 
