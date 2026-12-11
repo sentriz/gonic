@@ -1,5 +1,48 @@
 # Changelog
 
+## [0.24.0](https://www.github.com/sentriz/gonic/compare/v0.23.0...v0.24.0) (2026-12-11)
+
+
+### Features
+
+* **admiui:** adapt pallette for dark mode systems ([#771](https://www.github.com/sentriz/gonic/issues/771)) ([916d11b](https://www.github.com/sentriz/gonic/commit/916d11b6666fbcc19388c2a5d3df7b9402d60856))
+* **gonic:** add ability to change the language for the last.fm api ([#749](https://www.github.com/sentriz/gonic/issues/749)) ([e378801](https://www.github.com/sentriz/gonic/commit/e378801ce2e26be6c63c18470b4f8613b2ea1416))
+* **gonic:** add flag to allow normal users to start scans with subsonic ([#741](https://www.github.com/sentriz/gonic/issues/741)) ([2d400a6](https://www.github.com/sentriz/gonic/commit/2d400a65f9b7d1eb26dfcc261b9afba41123c224))
+* **scanner:** allow to skip directories with a `.gonicignore` marker file ([#740](https://www.github.com/sentriz/gonic/issues/740)) ([7784f8c](https://www.github.com/sentriz/gonic/commit/7784f8cb523f670a56b7d41830deb670d5184948))
+* **scanner:** skip only unreadable tracks instead of the whole directory ([#770](https://www.github.com/sentriz/gonic/issues/770)) ([987c7a5](https://www.github.com/sentriz/gonic/commit/987c7a5caebc141a7d9979fb20f0576fa01ee658))
+* **subsonic:** add cover art id field to playlist ([#767](https://www.github.com/sentriz/gonic/issues/767)) ([d4e61fe](https://www.github.com/sentriz/gonic/commit/d4e61fe8585702a4887e49cc4d03c8c3eccff4d8))
+* **subsonic:** include album tag metadata on folder album children ([#752](https://www.github.com/sentriz/gonic/issues/752)) ([5ac9a8e](https://www.github.com/sentriz/gonic/commit/5ac9a8eb9b5cd73a170fbe584786fbcba40274da))
+* **subsonic:** match search3 songs on artists who aren't the album artist ([#785](https://www.github.com/sentriz/gonic/issues/785)) ([cf00903](https://www.github.com/sentriz/gonic/commit/cf009036965967c8fb581237017aa4e599c4a736))
+
+
+### Bug Fixes
+
+* **db:** fix data races in parallel tests ([85c0814](https://www.github.com/sentriz/gonic/commit/85c08142a01c04edf4dc4084705bc415d7df8dc2))
+* **docker:** set GOARM from target variant for arm/v6 images ([565dc07](https://www.github.com/sentriz/gonic/commit/565dc073a533816a33bbb1db3525a800dc4d5e9c))
+* **gonic:** strip leading UTF-8 BOM when reading user text files ([3ef86a4](https://www.github.com/sentriz/gonic/commit/3ef86a4252d1e632230e2c7c1b2fe4b27baf53a8)), closes [#746](https://www.github.com/sentriz/gonic/issues/746)
+* **logging:** omit query parameters from request logs ([#750](https://www.github.com/sentriz/gonic/issues/750)) ([f98b6c4](https://www.github.com/sentriz/gonic/commit/f98b6c40e6d26d3b056e33bed316dd8d411c46df))
+* **playlist:** don't chtimes m3u files on write ([755254d](https://www.github.com/sentriz/gonic/commit/755254d6556d9e1ed850903aebc1db8925a720aa)), closes [#748](https://www.github.com/sentriz/gonic/issues/748)
+* **scanner:** fix benchmark timers ([#777](https://www.github.com/sentriz/gonic/issues/777)) ([7918302](https://www.github.com/sentriz/gonic/commit/7918302e4c84d51e1a2bc808e08d8e46dd4d135e))
+* **scanner:** ignore non uuid musicbrainz ids ([753207b](https://www.github.com/sentriz/gonic/commit/753207b8ad9a3bf3f02b367092d705bad6fe74a5)), closes [#794](https://www.github.com/sentriz/gonic/issues/794)
+* **subsonic:** cap declared dimensions of uploaded avatars before resizing ([#754](https://www.github.com/sentriz/gonic/issues/754)) ([3294de9](https://www.github.com/sentriz/gonic/commit/3294de97e583ce3254120a68911684a095322911))
+* **subsonic:** don't count now playing scrobbles as plays ([03e696e](https://www.github.com/sentriz/gonic/commit/03e696ed93a7e733996566a57aea679f92b4e636))
+* **subsonic:** don't serve stale cached covers ([7dd69be](https://www.github.com/sentriz/gonic/commit/7dd69beee4e1447e53f61c10b32e2249c2f641b2)), closes [#666](https://www.github.com/sentriz/gonic/issues/666) [#734](https://www.github.com/sentriz/gonic/issues/734)
+* **subsonic:** load playlist tracks in one query ([2780afa](https://www.github.com/sentriz/gonic/commit/2780afa2967924b3ccc2b540235a992973d6f399)), closes [#744](https://www.github.com/sentriz/gonic/issues/744)
+* **subsonic:** parse millisecond timestamps as int64 on 32-bit ([45d963b](https://www.github.com/sentriz/gonic/commit/45d963b619a90f03d6d6f1268279f0cde41ae32a)), closes [#738](https://www.github.com/sentriz/gonic/issues/738)
+* **subsonic:** return the latest play in getNowPlaying ([a755ec4](https://www.github.com/sentriz/gonic/commit/a755ec43b19d0ea5845070f50984a4fb6be81859)), closes [#735](https://www.github.com/sentriz/gonic/issues/735)
+* **subsonic:** sort folders by name in browse by folder mode ([#745](https://www.github.com/sentriz/gonic/issues/745)) ([6635f28](https://www.github.com/sentriz/gonic/commit/6635f28117508571df335f98a59ce0fe1a66d66c))
+* **subsonic:** use playlist name in new playlist filenames ([9edfc56](https://www.github.com/sentriz/gonic/commit/9edfc566e282d98bbaecf9cac00443165f12ac5c)), closes [#747](https://www.github.com/sentriz/gonic/issues/747)
+* **tags:** read credits and mbids from the same source as names ([7e7750d](https://www.github.com/sentriz/gonic/commit/7e7750db293c1823838519ec59bf3ab777af8eb6)), closes [#757](https://www.github.com/sentriz/gonic/issues/757)
+* **tags:** trim whitespace when parsing floats and replaygain dB values ([31ed67f](https://www.github.com/sentriz/gonic/commit/31ed67ff37b7af64fa36ed7790fcc71e8fa70685)), closes [#797](https://www.github.com/sentriz/gonic/issues/797)
+
+
+### Performance Improvements
+
+* **db:** close idle sqlite connections to release memory ([#790](https://www.github.com/sentriz/gonic/issues/790)) ([c614da7](https://www.github.com/sentriz/gonic/commit/c614da73eab612bb8fa46f9249636782ed593f89))
+* **scanner:** avoid redundant parent album updates during scans ([#782](https://www.github.com/sentriz/gonic/issues/782)) ([2c73b23](https://www.github.com/sentriz/gonic/commit/2c73b238b1eca9bf2e8fc2c9692f6b9df010dd0f))
+* **server:** speed getSongsByGenre up ([#796](https://www.github.com/sentriz/gonic/issues/796)) ([ffbd2eb](https://www.github.com/sentriz/gonic/commit/ffbd2ebdc7986863a1d2c560fb21181c3f9a218d))
+* **subsonic:** optimize search3 artist join order ([#795](https://www.github.com/sentriz/gonic/issues/795)) ([5e6e551](https://www.github.com/sentriz/gonic/commit/5e6e551c174191137f48939e06a3dc13c90e17c2))
+
 ## [0.23.0](https://www.github.com/sentriz/gonic/compare/v0.22.0...v0.23.0) (2026-10-22)
 
 
