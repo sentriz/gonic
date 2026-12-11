@@ -281,7 +281,7 @@ func newFixture(tb testing.TB) *fixture {
 		normtag.Set(info.Tags, normtag.ReleaseType, "Album, Compilation")
 	})
 	m.SetTrack("m-1/various/comp/track-1.flac", func(info *mockfs.TagInfo) {
-		normtag.Set(info.Tags, normtag.Artist, "artist-y")
+		normtag.Set(info.Tags, normtag.Artist, "artist-b") // also an album artist, of album-ba
 		normtag.Set(info.Tags, normtag.AlbumArtist, "Various Artists")
 		normtag.Set(info.Tags, normtag.Album, "comp")
 		normtag.Set(info.Tags, normtag.Title, "comp-track-1")

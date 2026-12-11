@@ -281,7 +281,13 @@ func (c *Controller) ServeSearchThree(r *http.Request) *spec.Response {
 		q = q.Where(`tracks.tag_brainz_id = ?`, query)
 	case isAll:
 	default:
-		q = q.Where(`tracks.tag_title LIKE ? OR tracks.tag_title_u_dec LIKE ?`, fuzzy, fuzzy)
+		q = q.Where(`tracks.tag_title LIKE ? OR tracks.tag_title_u_dec LIKE ? OR EXISTS (
+			SELECT 1 FROM track_credits
+			JOIN artists ON artists.id=track_credits.artist_id
+			LEFT JOIN album_credits ON album_credits.album_id=tracks.album_id AND album_credits.artist_id=artists.id AND album_credits.role=?
+			WHERE track_credits.track_id=tracks.id AND track_credits.role=? AND album_credits.artist_id IS NULL
+				AND (artists.name LIKE ? OR artists.name_u_dec LIKE ?)
+		)`, fuzzy, fuzzy, db.RoleAlbumArtist, db.RoleArtist, fuzzy, fuzzy)
 	}
 	q = q.Offset(params.GetOrInt("songOffset", 0)).
 		Limit(params.GetOrInt("songCount", 20))
