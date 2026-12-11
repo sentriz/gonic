@@ -119,6 +119,9 @@ func TestGetSongsByGenre(t *testing.T) {
 		query{url.Values{"genre": {"Jazz"}, "count": {"50"}}, "jazz", false},
 		query{url.Values{"genre": {"Pop"}, "count": {"50"}}, "pop", false},
 		query{url.Values{"genre": {"Rock"}, "count": {"50"}, "musicFolderId": {"1"}}, "rock_folder_1", false},
+		query{url.Values{"genre": {"Rock"}, "offset": {"1"}, "count": {"2"}}, "rock_page", false},
+		query{url.Values{"genre": {"Rock"}, "offset": {"1"}, "count": {"1"}, "musicFolderId": {"1"}}, "rock_folder_1_page", false},
+		query{url.Values{"genre": {"missing"}, "count": {"2"}}, "missing", false},
 	)
 }
 
