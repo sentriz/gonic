@@ -182,7 +182,7 @@ func NewTCTrackByFolder(t *TrackRow, parent *db.Album) *TrackChild {
 	}
 
 	if t.Album != nil {
-		trCh.Album = t.Album.RightPath
+		trCh.Album = cmp.Or(t.TagAlbum, t.Album.RightPath)
 		trCh.AlbumID = t.Album.SID()
 	}
 	if t.TrackStar != nil {
