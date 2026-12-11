@@ -3,10 +3,6 @@ package ctrlsubsonic
 import (
 	"net/url"
 	"testing"
-
-	"github.com/stretchr/testify/require"
-
-	"go.senan.xyz/gonic/db"
 )
 
 func TestGetArtists(t *testing.T) {
@@ -123,46 +119,10 @@ func TestGetSongsByGenre(t *testing.T) {
 		query{url.Values{"genre": {"Jazz"}, "count": {"50"}}, "jazz", false},
 		query{url.Values{"genre": {"Pop"}, "count": {"50"}}, "pop", false},
 		query{url.Values{"genre": {"Rock"}, "count": {"50"}, "musicFolderId": {"1"}}, "rock_folder_1", false},
+		query{url.Values{"genre": {"Rock"}, "offset": {"1"}, "count": {"2"}}, "rock_page", false},
+		query{url.Values{"genre": {"Rock"}, "offset": {"1"}, "count": {"1"}, "musicFolderId": {"1"}}, "rock_folder_1_page", false},
+		query{url.Values{"genre": {"missing"}, "count": {"2"}}, "missing", false},
 	)
-}
-
-func TestGetSongsByGenrePage(t *testing.T) {
-	t.Parallel()
-	f := newFixture(t)
-	var track db.Track
-	require.NoError(t, f.dbc.Where("album_id=? AND filename=?", f.albumAA.ID, "track-1.flac").First(&track).Error)
-	for _, tc := range []struct {
-		name   string
-		params url.Values
-		ids    []int
-	}{
-		{
-			name:   "page",
-			params: url.Values{"genre": {"Rock"}, "offset": {"1"}, "count": {"2"}},
-			ids:    []int{track.ID, f.trackAB1.ID},
-		},
-		{
-			name:   "folder_page",
-			params: url.Values{"genre": {"Rock"}, "musicFolderId": {"1"}, "offset": {"1"}, "count": {"1"}},
-			ids:    []int{f.trackVA0.ID},
-		},
-		{
-			name:   "missing",
-			params: url.Values{"genre": {"missing"}, "count": {"2"}},
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			_, req := makeHTTPMock(tc.params, f.admin)
-			res := f.contr.ServeGetSongsByGenre(req)
-			require.Nil(t, res.Error)
-			require.NotNil(t, res.TracksByGenre)
-			require.Len(t, res.TracksByGenre.List, len(tc.ids))
-			for i, tr := range res.TracksByGenre.List {
-				require.Equal(t, tc.ids[i], tr.ID.Value)
-			}
-		})
-	}
 }
 
 func TestGetAlbumInfoTwo(t *testing.T) {
