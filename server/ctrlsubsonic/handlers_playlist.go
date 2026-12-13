@@ -222,22 +222,20 @@ func playlistRender(c *Controller, params paramsp.Params, playlist *playlistp.Pl
 	}
 
 	resp := &spec.Playlist{
-		ID:        playlistID,
-		Name:      playlist.Name,
-		Comment:   playlist.Comment,
-		Created:   playlist.UpdatedAt,
-		Changed:   playlist.UpdatedAt,
-		SongCount: len(playlist.Items),
-		Public:    playlist.IsPublic,
-		Owner:     user.Name,
+		ID:      playlistID,
+		Name:    playlist.Name,
+		Comment: playlist.Comment,
+		Created: playlist.UpdatedAt,
+		Changed: playlist.UpdatedAt,
+		Public:  playlist.IsPublic,
+		Owner:   user.Name,
 	}
 	if playlist.CoverPath != "" {
 		resp.CoverID = &playlistID
 	}
-	if !withItems {
-		return resp, nil
-	}
 
+	// songCount and duration count only the items found, with or without the items themselves, so
+	// getPlaylists says what getPlaylist lists
 	transcodeMeta := streamGetTranscodeMeta(c.dbc, user.ID, params.GetOr("c", ""))
 
 	ids := make([]specid.ID, 0, len(playlist.Items))
@@ -286,10 +284,11 @@ func playlistRender(c *Controller, params paramsp.Params, playlist *playlistp.Pl
 		}
 		trch.TranscodeMeta = transcodeMeta
 		resp.Duration += trch.Duration
-		resp.List = append(resp.List, trch)
+		resp.SongCount++
+		if withItems {
+			resp.List = append(resp.List, trch)
+		}
 	}
-
-	resp.SongCount = len(resp.List)
 
 	return resp, nil
 }
