@@ -71,7 +71,7 @@ func newMockFS(tb testing.TB, dirs []string, excludePattern string, tagMappings 
 	}
 
 	tagReader := &tagReader{paths: map[string]*TagInfo{}}
-	scanner := scanner.New(absDirs, dbc, multiValueSettings, tagReader, excludePattern, true, nil, tagMappings)
+	scanner := scanner.New(absDirs, dbc, multiValueSettings, tagReader, excludePattern, true, nil, tagMappings, false)
 
 	return &MockFS{
 		t:         tb,

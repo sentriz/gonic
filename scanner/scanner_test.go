@@ -343,7 +343,7 @@ func TestTagMappingPendingLifecycle(t *testing.T) {
 
 	mappings := []scanner.TagMapping{{Raw: "ALBU***ERSION", Canonical: normtag.MusicBrainzAlbumComment}}
 
-	s := scanner.New(nil, dbc, nil, nil, "", false, nil, mappings)
+	s := scanner.New(nil, dbc, nil, nil, "", false, nil, mappings, false)
 	_, err = s.ScanAndClean(scanner.ScanOptions{})
 	require.NoError(t, err)
 	assert.True(t, s.TagMappingsPending(), "changed mappings should await a full scan")
@@ -356,10 +356,23 @@ func TestTagMappingPendingLifecycle(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "ALBU***ERSION=MUSICBRAINZ_ALBUMCOMMENT", stored)
 
-	again := scanner.New(nil, dbc, nil, nil, "", false, nil, mappings)
+	again := scanner.New(nil, dbc, nil, nil, "", false, nil, mappings, false)
 	_, err = again.ScanAndClean(scanner.ScanOptions{})
 	require.NoError(t, err)
 	assert.False(t, again.TagMappingsPending(), "unchanged mappings should not re-prompt")
+
+	autoDBC, err := db.NewMock(deps.DBDriverOptions())
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		assert.NoError(t, autoDBC.Close())
+	})
+	auto := scanner.New(nil, autoDBC, nil, nil, "", false, nil, mappings, true)
+	_, err = auto.ScanAndClean(scanner.ScanOptions{})
+	require.NoError(t, err)
+	assert.False(t, auto.TagMappingsPending(), "auto scan should apply changed mappings immediately")
+	storedAuto, err := autoDBC.GetSetting(db.TagMappings)
+	require.NoError(t, err)
+	assert.Equal(t, "ALBU***ERSION=MUSICBRAINZ_ALBUMCOMMENT", storedAuto)
 }
 
 func genreStrings(album db.Album) []string {

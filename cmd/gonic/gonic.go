@@ -95,6 +95,7 @@ func main() {
 
 	var confTagMap tagMappingList
 	flag.Var(&confTagMap, "tag-map", "map a raw tag name found in files to a canonical tag name gonic reads, e.g. ALBU***ERSION=MUSICBRAINZ_ALBUMCOMMENT; repeatable, or comma-separated pairs (optional)")
+	confScanOnTagMapping := flag.Bool("scan-on-tag-mapping-enabled", false, "automatically run a full scan when tag mappings change, instead of prompting in the admin UI (optional)")
 
 	confPprof := flag.Bool("pprof", false, "enable the /debug/pprof endpoint (optional)")
 	confExpvar := flag.Bool("expvar", false, "enable the /debug/vars endpoint (optional)")
@@ -221,6 +222,7 @@ func main() {
 		*confScanEmbeddedCover,
 		genreTree,
 		confTagMap.mappings,
+		*confScanOnTagMapping,
 	)
 	userAgent := fmt.Sprintf("%s/%s", gonic.Name, gonic.Version)
 

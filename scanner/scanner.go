@@ -48,6 +48,7 @@ type Scanner struct {
 	tagMappings        []TagMapping
 	tagMappingsChecked bool
 	tagMappingsPending bool
+	scanOnTagMapping   bool
 	scanning           *int32
 }
 
@@ -91,7 +92,7 @@ func applyTagMappings(trags tags.Tags, mappings []TagMapping) {
 	}
 }
 
-func New(musicDirs []string, db *db.DB, multiValueSettings map[*tags.Spec]tags.MultiValueSetting, tagReader tags.Reader, excludePattern string, scanEmbeddedCover bool, genreTree map[string][]string, tagMappings []TagMapping) *Scanner {
+func New(musicDirs []string, db *db.DB, multiValueSettings map[*tags.Spec]tags.MultiValueSetting, tagReader tags.Reader, excludePattern string, scanEmbeddedCover bool, genreTree map[string][]string, tagMappings []TagMapping, scanOnTagMapping bool) *Scanner {
 	var excludePatternRegExp *regexp.Regexp
 	if excludePattern != "" {
 		excludePatternRegExp = regexp.MustCompile(excludePattern)
@@ -106,16 +107,20 @@ func New(musicDirs []string, db *db.DB, multiValueSettings map[*tags.Spec]tags.M
 		scanEmbeddedCover:  scanEmbeddedCover,
 		genreTree:          genreTree,
 		tagMappings:        tagMappings,
+		scanOnTagMapping:   scanOnTagMapping,
 		scanning:           new(int32),
 	}
 }
 
-// checkTagMappings flags a pending full rescan when the configured tag
-// mappings changed since the last applied mapping, so the admin UI can
-// prompt for it instead of cached values silently going stale.
-func (s *Scanner) checkTagMappings() {
+// applyTagMappingConfig detects configured tag mappings that changed since
+// the last applied mapping. Cached values derived from tags are only
+// recomputed for files gonic reprocesses, so a changed mapping leaves
+// existing library metadata stale: either flag it for the admin UI to prompt
+// about, or - when scan-on-tag-mapping is enabled - run a full scan to apply
+// it immediately.
+func (s *Scanner) applyTagMappingConfig(opts ScanOptions) ScanOptions {
 	if s.tagMappingsChecked || s.db == nil {
-		return
+		return opts
 	}
 	s.tagMappingsChecked = true
 
@@ -123,14 +128,20 @@ func (s *Scanner) checkTagMappings() {
 	stored, err := s.db.GetSetting(db.TagMappings)
 	if err != nil {
 		log.Printf("error reading tag-mappings setting: %v", err)
-		return
+		return opts
 	}
 	if stored == current {
-		return
+		return opts
 	}
 
 	s.tagMappingsPending = true
-	log.Println("tag mappings changed; run a full scan in the admin UI to apply them to existing library metadata")
+	if s.scanOnTagMapping {
+		log.Println("tag mappings changed, running full scan to apply them")
+		opts.IsFull = true
+	} else {
+		log.Println("tag mappings changed; run a full scan in the admin UI to apply them to existing library metadata")
+	}
+	return opts
 }
 
 func (s *Scanner) tagMappingsString() string {
@@ -161,7 +172,7 @@ func (s *Scanner) ScanAndClean(opts ScanOptions) (*State, error) {
 	}
 	defer s.StopScanning()
 
-	s.checkTagMappings()
+	opts = s.applyTagMappingConfig(opts)
 
 	start := time.Now()
 	st := &State{
