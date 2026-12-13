@@ -49,6 +49,7 @@ type Scanner struct {
 	tagMappingsChecked bool
 	tagMappingsPending bool
 	scanOnTagMapping   bool
+	fieldSources       []fieldSource
 	scanning           *int32
 }
 
@@ -69,12 +70,14 @@ type fieldSource struct {
 	Defaults []string
 }
 
-var fieldSources = []fieldSource{
-	{
-		Field:    "version",
-		Target:   normtag.MusicBrainzAlbumComment,
-		Defaults: []string{normtag.MusicBrainzAlbumComment},
-	},
+func fieldSources() []fieldSource {
+	return []fieldSource{
+		{
+			Field:    "version",
+			Target:   normtag.MusicBrainzAlbumComment,
+			Defaults: []string{normtag.MusicBrainzAlbumComment},
+		},
+	}
 }
 
 func ParseTagMappings(value string) ([]TagMapping, error) {
@@ -96,8 +99,8 @@ func ParseTagMappings(value string) ([]TagMapping, error) {
 
 // ValidateTagMappings checks every mapped field is one gonic knows how to source.
 func ValidateTagMappings(mappings []TagMapping) error {
-	known := make([]string, 0, len(fieldSources))
-	for _, fs := range fieldSources {
+	known := make([]string, 0, len(fieldSources()))
+	for _, fs := range fieldSources() {
 		known = append(known, fs.Field)
 	}
 	for _, m := range mappings {
@@ -115,8 +118,8 @@ func ValidateTagMappings(mappings []TagMapping) error {
 	return nil
 }
 
-func applyTagMappings(trags tags.Tags, mappings []TagMapping) {
-	for _, fs := range fieldSources {
+func (s *Scanner) applyTagMappings(trags tags.Tags, mappings []TagMapping) {
+	for _, fs := range s.fieldSources {
 		var candidates []string
 		for _, m := range mappings {
 			if m.Field == fs.Field {
@@ -152,6 +155,7 @@ func New(musicDirs []string, db *db.DB, multiValueSettings map[*tags.Spec]tags.M
 		genreTree:          genreTree,
 		tagMappings:        tagMappings,
 		scanOnTagMapping:   scanOnTagMapping,
+		fieldSources:       fieldSources(),
 		scanning:           new(int32),
 	}
 }
@@ -547,7 +551,7 @@ func (s *Scanner) scanDir(st *State, absPath string) error {
 			numUnreadable++
 			continue
 		}
-		applyTagMappings(trags, s.tagMappings)
+		s.applyTagMappings(trags, s.tagMappings)
 		tagData = append(tagData, trackTagData{trackUpdate: t, first: t.i == numUnreadable, trprops: trprops, trags: trags})
 	}
 
