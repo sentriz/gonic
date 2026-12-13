@@ -271,13 +271,13 @@ func TestAlbumVersionDefaultSource(t *testing.T) {
 
 func TestAlbumVersionFromConfiguredTag(t *testing.T) {
 	t.Parallel()
-	m := mockfs.NewWithVersionTags(t, []string{"ALBU***ERSION"})
+	m := mockfs.NewWithVersionTags(t, []string{"ALBUMVERSION"})
 
 	m.SetTrack("artist-2/album-2/track-2.flac", func(tags *mockfs.TagInfo) {
 		normtag.Set(tags.Tags, normtag.Album, "album-2")
 		normtag.Set(tags.Tags, normtag.AlbumArtist, "artist-2")
 		normtag.Set(tags.Tags, normtag.Title, "track-2")
-		normtag.Set(tags.Tags, "ALBU***ERSION", "Remastered 2019")
+		normtag.Set(tags.Tags, "ALBUMVERSION", "Remastered 2019")
 	})
 
 	m.ScanAndClean()
@@ -289,7 +289,7 @@ func TestAlbumVersionFromConfiguredTag(t *testing.T) {
 
 func TestAlbumVersionConfiguredTagAbsent(t *testing.T) {
 	t.Parallel()
-	m := mockfs.NewWithVersionTags(t, []string{"ALBU***ERSION"})
+	m := mockfs.NewWithVersionTags(t, []string{"ALBUMVERSION"})
 
 	m.SetTrack("artist-3/album-3/track-3.flac", func(tags *mockfs.TagInfo) {
 		normtag.Set(tags.Tags, normtag.Album, "album-3")
