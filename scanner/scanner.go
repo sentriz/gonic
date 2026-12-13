@@ -45,13 +45,17 @@ type Scanner struct {
 	excludePattern     *regexp.Regexp
 	scanEmbeddedCover  bool
 	genreTree          map[string][]string
+	versionTags        []string
 	scanning           *int32
 }
 
-func New(musicDirs []string, db *db.DB, multiValueSettings map[*tags.Spec]tags.MultiValueSetting, tagReader tags.Reader, excludePattern string, scanEmbeddedCover bool, genreTree map[string][]string) *Scanner {
+func New(musicDirs []string, db *db.DB, multiValueSettings map[*tags.Spec]tags.MultiValueSetting, tagReader tags.Reader, excludePattern string, scanEmbeddedCover bool, genreTree map[string][]string, versionTags []string) *Scanner {
 	var excludePatternRegExp *regexp.Regexp
 	if excludePattern != "" {
 		excludePatternRegExp = regexp.MustCompile(excludePattern)
+	}
+	if len(versionTags) == 0 {
+		versionTags = []string{normtag.MusicBrainzAlbumComment}
 	}
 
 	return &Scanner{
@@ -62,6 +66,7 @@ func New(musicDirs []string, db *db.DB, multiValueSettings map[*tags.Spec]tags.M
 		excludePattern:     excludePatternRegExp,
 		scanEmbeddedCover:  scanEmbeddedCover,
 		genreTree:          genreTree,
+		versionTags:        versionTags,
 		scanning:           new(int32),
 	}
 }
@@ -504,7 +509,7 @@ func (s *Scanner) populateTrackAndArtists(tx *db.DB, st *State, first bool, albu
 			return fmt.Errorf("populate album credits: %w", err)
 		}
 
-		if err := populateAlbum(tx, album, trags, modTime, createTime); err != nil {
+		if err := populateAlbum(tx, album, trags, modTime, createTime, s.versionTags); err != nil {
 			return fmt.Errorf("populate album: %w", err)
 		}
 
@@ -604,7 +609,7 @@ func populateAlbumEmbeddedCover(tx *db.DB, scanEmbeddedCover bool, album *db.Alb
 	return nil
 }
 
-func populateAlbum(tx *db.DB, album *db.Album, trags map[string][]string, modTime, createTime time.Time) error {
+func populateAlbum(tx *db.DB, album *db.Album, trags map[string][]string, modTime, createTime time.Time, versionTags []string) error {
 	album.TagTitle, _ = tags.Read(trags, tags.AlbumTitle)
 	album.TagTitleUDec = decoded(album.TagTitle)
 	album.TagAlbumArtist, album.TagAlbumArtistCredit = tags.Read(trags, tags.AlbumArtist)
@@ -615,7 +620,7 @@ func populateAlbum(tx *db.DB, album *db.Album, trags map[string][]string, modTim
 	}
 	album.TagCompilation = tags.ParseBool(normtag.Get(trags, normtag.Compilation))
 	album.TagReleaseType = strings.Join(normtag.Values(trags, normtag.ReleaseType), ", ")
-	album.TagVersion = normtag.Get(trags, normtag.MusicBrainzAlbumComment)
+	album.TagVersion = readVersion(trags, versionTags)
 
 	album.ModifiedAt = modTime
 	if album.CreatedAt.After(createTime) {
@@ -626,6 +631,15 @@ func populateAlbum(tx *db.DB, album *db.Album, trags map[string][]string, modTim
 		return fmt.Errorf("saving album: %w", err)
 	}
 	return nil
+}
+
+func readVersion(trags map[string][]string, versionTags []string) string {
+	for _, tag := range versionTags {
+		if v := normtag.Get(trags, tag); v != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 func populateAlbumBasics(tx *db.DB, musicDir string, parent, album *db.Album, dir, basename string, cover string) error {
