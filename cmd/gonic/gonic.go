@@ -94,7 +94,7 @@ func main() {
 	flag.Var(&confMultiValueISRC, "multi-value-isrc", "setting for multi-valued isrc scanning (optional)")
 
 	var confTagMap tagMappingList
-	flag.Var(&confTagMap, "tag-map", "map a raw tag name found in files to a canonical tag name gonic reads, e.g. ALBU***ERSION=MUSICBRAINZ_ALBUMCOMMENT; repeatable, or comma-separated pairs (optional)")
+	flag.Var(&confTagMap, "tag-map", "map an opensubsonic response field to the raw tag name it is sourced from, e.g. version=albumversion; user tags take precedence over gonic's defaults; repeatable, or comma-separated pairs (optional)")
 	confScanOnTagMapping := flag.Bool("scan-on-tag-mapping-enabled", false, "automatically run a full scan when tag mappings change, instead of prompting in the admin UI (optional)")
 
 	confPprof := flag.Bool("pprof", false, "enable the /debug/pprof endpoint (optional)")
@@ -112,6 +112,10 @@ func main() {
 	flag.Parse()
 	flagconf.ParseEnv()
 	flagconf.ParseConfig(*confConfigPath)
+
+	if err := scanner.ValidateTagMappings(confTagMap.mappings); err != nil {
+		log.Panicf("error validating tag mappings: %v\n", err)
+	}
 
 	if *confShowVersion {
 		fmt.Printf("v%s\n", gonic.Version)
@@ -571,7 +575,7 @@ type tagMappingList struct {
 func (tml tagMappingList) String() string {
 	parts := make([]string, 0, len(tml.mappings))
 	for _, m := range tml.mappings {
-		parts = append(parts, m.Raw+"="+m.Canonical)
+		parts = append(parts, m.Field+"="+strings.Join(m.Raws, ","))
 	}
 	return strings.Join(parts, ",")
 }

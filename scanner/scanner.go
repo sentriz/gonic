@@ -52,11 +52,29 @@ type Scanner struct {
 	scanning           *int32
 }
 
-// TagMapping maps a raw tag name found in audio files to a canonical tag name
-// that gonic reads, e.g. ALBU***ERSION -> MUSICBRAINZ_ALBUMCOMMENT.
+// TagMapping maps an OpenSubsonic response field to a raw tag name the field
+// should be sourced from, e.g. Field "version" with Raws ["albumversion"].
 type TagMapping struct {
-	Raw       string
-	Canonical string
+	Field string
+	Raws  []string
+}
+
+// fieldSource describes how gonic sources an OpenSubsonic response field:
+// Target is the internal canonical tag the scanner reads, Defaults are the raw
+// tags backing the field out of the box. User configured raw tags are overlaid
+// on top of the defaults, in order of precedence.
+type fieldSource struct {
+	Field    string
+	Target   string
+	Defaults []string
+}
+
+var fieldSources = []fieldSource{
+	{
+		Field:    "version",
+		Target:   normtag.MusicBrainzAlbumComment,
+		Defaults: []string{normtag.MusicBrainzAlbumComment},
+	},
 }
 
 func ParseTagMappings(value string) ([]TagMapping, error) {
@@ -66,29 +84,55 @@ func ParseTagMappings(value string) ([]TagMapping, error) {
 		if pair == "" {
 			continue
 		}
-		raw, canonical, ok := strings.Cut(pair, "=")
-		raw, canonical = strings.TrimSpace(raw), strings.TrimSpace(canonical)
-		if !ok || raw == "" || canonical == "" {
-			return nil, fmt.Errorf("invalid tag mapping %q: expected RAW=CANONICAL", pair)
+		field, raw, ok := strings.Cut(pair, "=")
+		field, raw = strings.ToLower(strings.TrimSpace(field)), strings.TrimSpace(raw)
+		if !ok || field == "" || raw == "" {
+			return nil, fmt.Errorf("invalid tag mapping %q: expected FIELD=RAW, e.g. version=albumversion", pair)
 		}
-		mappings = append(mappings, TagMapping{Raw: raw, Canonical: canonical})
+		mappings = append(mappings, TagMapping{Field: field, Raws: []string{raw}})
 	}
 	return mappings, nil
 }
 
-func applyTagMappings(trags tags.Tags, mappings []TagMapping) {
-	applied := make(map[string]struct{}, len(mappings))
+// ValidateTagMappings checks every mapped field is one gonic knows how to source.
+func ValidateTagMappings(mappings []TagMapping) error {
+	known := make([]string, 0, len(fieldSources))
+	for _, fs := range fieldSources {
+		known = append(known, fs.Field)
+	}
 	for _, m := range mappings {
-		canonical := normtag.NormKey(m.Canonical)
-		if _, ok := applied[canonical]; ok {
+		found := false
+		for _, k := range known {
+			if m.Field == k {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return fmt.Errorf("unknown tag mapping field %q: known fields are %s", m.Field, strings.Join(known, ", "))
+		}
+	}
+	return nil
+}
+
+func applyTagMappings(trags tags.Tags, mappings []TagMapping) {
+	for _, fs := range fieldSources {
+		var candidates []string
+		for _, m := range mappings {
+			if m.Field == fs.Field {
+				candidates = append(candidates, m.Raws...)
+			}
+		}
+		if len(candidates) == 0 {
 			continue
 		}
-		values := normtag.Values(trags, m.Raw)
-		if len(values) == 0 {
-			continue
+		candidates = append(candidates, fs.Defaults...)
+		for _, raw := range candidates {
+			if values := normtag.Values(trags, raw); len(values) > 0 {
+				normtag.Set(trags, fs.Target, values...)
+				break
+			}
 		}
-		normtag.Set(trags, m.Canonical, values...)
-		applied[canonical] = struct{}{}
 	}
 }
 
@@ -147,7 +191,7 @@ func (s *Scanner) applyTagMappingConfig(opts ScanOptions) ScanOptions {
 func (s *Scanner) tagMappingsString() string {
 	parts := make([]string, 0, len(s.tagMappings))
 	for _, m := range s.tagMappings {
-		parts = append(parts, m.Raw+"="+m.Canonical)
+		parts = append(parts, m.Field+"="+strings.Join(m.Raws, ","))
 	}
 	return strings.Join(parts, ",")
 }
