@@ -45,10 +45,52 @@ type Scanner struct {
 	excludePattern     *regexp.Regexp
 	scanEmbeddedCover  bool
 	genreTree          map[string][]string
+	tagMappings        []TagMapping
+	tagMappingsChecked bool
 	scanning           *int32
 }
 
-func New(musicDirs []string, db *db.DB, multiValueSettings map[*tags.Spec]tags.MultiValueSetting, tagReader tags.Reader, excludePattern string, scanEmbeddedCover bool, genreTree map[string][]string) *Scanner {
+// TagMapping maps a raw tag name found in audio files to a canonical tag name
+// that gonic reads, e.g. ALBU***ERSION -> MUSICBRAINZ_ALBUMCOMMENT.
+type TagMapping struct {
+	Raw       string
+	Canonical string
+}
+
+func ParseTagMappings(value string) ([]TagMapping, error) {
+	var mappings []TagMapping
+	for _, pair := range strings.Split(value, ",") {
+		pair = strings.TrimSpace(pair)
+		if pair == "" {
+			continue
+		}
+		raw, canonical, ok := strings.Cut(pair, "=")
+		raw, canonical = strings.TrimSpace(raw), strings.TrimSpace(canonical)
+		if !ok || raw == "" || canonical == "" {
+			return nil, fmt.Errorf("invalid tag mapping %q: expected RAW=CANONICAL", pair)
+		}
+		mappings = append(mappings, TagMapping{Raw: raw, Canonical: canonical})
+	}
+	return mappings, nil
+}
+
+func applyTagMappings(trags tags.Tags, mappings []TagMapping) {
+	applied := make(map[string]struct{}, len(mappings))
+	for _, m := range mappings {
+		canonical := normtag.NormKey(m.Canonical)
+		if _, ok := applied[canonical]; ok {
+			continue
+		}
+		values := normtag.Values(trags, m.Raw)
+		if len(values) == 0 {
+			continue
+		}
+		normtag.Set(trags, m.Canonical, values...)
+		applied[canonical] = struct{}{}
+	}
+}
+
+func New(musicDirs []string, db *db.DB, multiValueSettings map[*tags.Spec]tags.MultiValueSetting, tagReader tags.Reader, excludePattern string, scanEmbeddedCover bool, genreTree map[string][]string, tagMappings []TagMapping) *Scanner {
 	var excludePatternRegExp *regexp.Regexp
 	if excludePattern != "" {
 		excludePatternRegExp = regexp.MustCompile(excludePattern)
@@ -62,8 +104,41 @@ func New(musicDirs []string, db *db.DB, multiValueSettings map[*tags.Spec]tags.M
 		excludePattern:     excludePatternRegExp,
 		scanEmbeddedCover:  scanEmbeddedCover,
 		genreTree:          genreTree,
+		tagMappings:        tagMappings,
 		scanning:           new(int32),
 	}
+}
+
+// applyTagMappingConfig forces a full rescan when the configured tag mappings
+// changed since the last scan, so cached values derived from the old mapping
+// are recomputed instead of lingering until their files change.
+func (s *Scanner) applyTagMappingConfig(opts ScanOptions) ScanOptions {
+	if s.tagMappingsChecked || s.db == nil {
+		return opts
+	}
+	s.tagMappingsChecked = true
+
+	parts := make([]string, 0, len(s.tagMappings))
+	for _, m := range s.tagMappings {
+		parts = append(parts, m.Raw+"="+m.Canonical)
+	}
+	current := strings.Join(parts, ",")
+
+	stored, err := s.db.GetSetting(db.TagMappings)
+	if err != nil {
+		log.Printf("error reading tag-mappings setting: %v", err)
+		return opts
+	}
+	if stored == current {
+		return opts
+	}
+
+	log.Println("tag mappings changed, forcing full rescan")
+	if err := s.db.SetSetting(db.TagMappings, current); err != nil {
+		log.Printf("error saving tag-mappings setting: %v", err)
+	}
+	opts.IsFull = true
+	return opts
 }
 
 func (s *Scanner) IsScanning() bool    { return atomic.LoadInt32(s.scanning) == 1 }
@@ -79,6 +154,8 @@ func (s *Scanner) ScanAndClean(opts ScanOptions) (*State, error) {
 		return nil, ErrAlreadyScanning
 	}
 	defer s.StopScanning()
+
+	opts = s.applyTagMappingConfig(opts)
 
 	start := time.Now()
 	st := &State{
@@ -401,6 +478,7 @@ func (s *Scanner) scanDir(st *State, absPath string) error {
 			numUnreadable++
 			continue
 		}
+		applyTagMappings(trags, s.tagMappings)
 		tagData = append(tagData, trackTagData{trackUpdate: t, first: t.i == numUnreadable, trprops: trprops, trags: trags})
 	}
 

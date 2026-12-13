@@ -252,6 +252,86 @@ func TestUpdatedAlbumGenre(t *testing.T) {
 	assert.Equal(t, []string{"gen-a-upd", "gen-b-upd"}, genreStrings(updated))
 }
 
+func TestParseTagMappings(t *testing.T) {
+	t.Parallel()
+
+	mappings, err := scanner.ParseTagMappings("ALBU***ERSION=MUSICBRAINZ_ALBUMCOMMENT, VERSION=ALBU***ERSION")
+	assert.NoError(t, err)
+	assert.Equal(t, []scanner.TagMapping{
+		{Raw: "ALBU***ERSION", Canonical: "MUSICBRAINZ_ALBUMCOMMENT"},
+		{Raw: "VERSION", Canonical: "ALBU***ERSION"},
+	}, mappings)
+
+	mappings, err = scanner.ParseTagMappings("")
+	assert.NoError(t, err)
+	assert.Empty(t, mappings)
+
+	_, err = scanner.ParseTagMappings("ALBU***ERSION")
+	assert.Error(t, err)
+	_, err = scanner.ParseTagMappings("=MUSICBRAINZ_ALBUMCOMMENT")
+	assert.Error(t, err)
+}
+
+func TestTagMappingEndToEnd(t *testing.T) {
+	t.Parallel()
+
+	scanVersion := func(t *testing.T, mappings []scanner.TagMapping, path string, cb func(*mockfs.TagInfo)) string {
+		t.Helper()
+		m := mockfs.NewWithTagMappings(t, mappings)
+		m.SetTrack(path, cb)
+		m.ScanAndClean()
+		var album db.Album
+		assert.NoError(t, m.DB().Where("right_path=?", filepath.Base(filepath.Dir(path))).Find(&album).Error)
+		return album.TagVersion
+	}
+
+	setBasic := func(info *mockfs.TagInfo, album, artist, title string) {
+		normtag.Set(info.Tags, normtag.Album, album)
+		normtag.Set(info.Tags, normtag.AlbumArtist, artist)
+		normtag.Set(info.Tags, normtag.Title, title)
+	}
+
+	versionMapping := scanner.TagMapping{Raw: "ALBU***ERSION", Canonical: normtag.MusicBrainzAlbumComment}
+
+	t.Run("mapped tag replaces default comment", func(t *testing.T) {
+		t.Parallel()
+		// the mock default fixture carries MusicBrainzAlbumComment "Deluxe Edition"
+		assert.Equal(t, "Remastered 2019", scanVersion(t, []scanner.TagMapping{versionMapping}, "artist-a/album-a/track-a.flac", func(info *mockfs.TagInfo) {
+			setBasic(info, "album-a", "artist-a", "track-a")
+			normtag.Set(info.Tags, "ALBU***ERSION", "Remastered 2019")
+		}))
+	})
+
+	t.Run("mapped tag absent leaves canonical untouched", func(t *testing.T) {
+		t.Parallel()
+		assert.Equal(t, "Deluxe Edition", scanVersion(t, []scanner.TagMapping{versionMapping}, "artist-b/album-b/track-b.flac", func(info *mockfs.TagInfo) {
+			setBasic(info, "album-b", "artist-b", "track-b")
+		}))
+	})
+
+	t.Run("raw tag matched case-insensitively", func(t *testing.T) {
+		t.Parallel()
+		assert.Equal(t, "Case Mapped", scanVersion(t, []scanner.TagMapping{
+			{Raw: "albumversion", Canonical: normtag.MusicBrainzAlbumComment},
+		}, "artist-c/album-c/track-c.flac", func(info *mockfs.TagInfo) {
+			setBasic(info, "album-c", "artist-c", "track-c")
+			normtag.Set(info.Tags, "ALBUMVERSION", "Case Mapped")
+		}))
+	})
+
+	t.Run("first-listed mapping wins", func(t *testing.T) {
+		t.Parallel()
+		assert.Equal(t, "first", scanVersion(t, []scanner.TagMapping{
+			{Raw: "FIRST_TAG", Canonical: normtag.MusicBrainzAlbumComment},
+			{Raw: "SECOND_TAG", Canonical: normtag.MusicBrainzAlbumComment},
+		}, "artist-d/album-d/track-d.flac", func(info *mockfs.TagInfo) {
+			setBasic(info, "album-d", "artist-d", "track-d")
+			normtag.Set(info.Tags, "FIRST_TAG", "first")
+			normtag.Set(info.Tags, "SECOND_TAG", "second")
+		}))
+	})
+}
+
 func genreStrings(album db.Album) []string {
 	var strs []string
 	for _, genre := range album.Genres {

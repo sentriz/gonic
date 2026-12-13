@@ -93,6 +93,9 @@ func main() {
 	flag.Var(&confMultiValueAlbumArtist, "multi-value-album-artist", "setting for multi-valued album artist scanning (optional)")
 	flag.Var(&confMultiValueISRC, "multi-value-isrc", "setting for multi-valued isrc scanning (optional)")
 
+	var confTagMap tagMappingList
+	flag.Var(&confTagMap, "tag-map", "map a raw tag name found in files to a canonical tag name gonic reads, e.g. ALBU***ERSION=MUSICBRAINZ_ALBUMCOMMENT; repeatable, or comma-separated pairs (optional)")
+
 	confPprof := flag.Bool("pprof", false, "enable the /debug/pprof endpoint (optional)")
 	confExpvar := flag.Bool("expvar", false, "enable the /debug/vars endpoint (optional)")
 	confLogDB := flag.Bool("log-db", false, "enable database query logging (optional)")
@@ -217,6 +220,7 @@ func main() {
 		*confExcludePattern,
 		*confScanEmbeddedCover,
 		genreTree,
+		confTagMap.mappings,
 	)
 	userAgent := fmt.Sprintf("%s/%s", gonic.Name, gonic.Version)
 
@@ -556,6 +560,27 @@ func validatePath(p string) (string, error) {
 		return "", fmt.Errorf("make absolute: %w", err)
 	}
 	return p, nil
+}
+
+type tagMappingList struct {
+	mappings []scanner.TagMapping
+}
+
+func (tml tagMappingList) String() string {
+	parts := make([]string, 0, len(tml.mappings))
+	for _, m := range tml.mappings {
+		parts = append(parts, m.Raw+"="+m.Canonical)
+	}
+	return strings.Join(parts, ",")
+}
+
+func (tml *tagMappingList) Set(value string) error {
+	parsed, err := scanner.ParseTagMappings(value)
+	if err != nil {
+		return err
+	}
+	tml.mappings = append(tml.mappings, parsed...)
+	return nil
 }
 
 type multiValueSetting tags.MultiValueSetting
