@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	_ "go.senan.xyz/gonic/deps"
+	"go.senan.xyz/gonic/deps"
 
 	"go.senan.xyz/gonic/db"
 	"go.senan.xyz/gonic/mockfs"
@@ -330,6 +330,36 @@ func TestTagMappingEndToEnd(t *testing.T) {
 			normtag.Set(info.Tags, "SECOND_TAG", "second")
 		}))
 	})
+}
+
+func TestTagMappingPendingLifecycle(t *testing.T) {
+	t.Parallel()
+
+	dbc, err := db.NewMock(deps.DBDriverOptions())
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		assert.NoError(t, dbc.Close())
+	})
+
+	mappings := []scanner.TagMapping{{Raw: "ALBU***ERSION", Canonical: normtag.MusicBrainzAlbumComment}}
+
+	s := scanner.New(nil, dbc, nil, nil, "", false, nil, mappings)
+	_, err = s.ScanAndClean(scanner.ScanOptions{})
+	require.NoError(t, err)
+	assert.True(t, s.TagMappingsPending(), "changed mappings should await a full scan")
+
+	_, err = s.ScanAndClean(scanner.ScanOptions{IsFull: true})
+	require.NoError(t, err)
+	assert.False(t, s.TagMappingsPending(), "full scan should apply the mappings")
+
+	stored, err := dbc.GetSetting(db.TagMappings)
+	require.NoError(t, err)
+	assert.Equal(t, "ALBU***ERSION=MUSICBRAINZ_ALBUMCOMMENT", stored)
+
+	again := scanner.New(nil, dbc, nil, nil, "", false, nil, mappings)
+	_, err = again.ScanAndClean(scanner.ScanOptions{})
+	require.NoError(t, err)
+	assert.False(t, again.TagMappingsPending(), "unchanged mappings should not re-prompt")
 }
 
 func genreStrings(album db.Album) []string {

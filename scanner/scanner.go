@@ -47,6 +47,7 @@ type Scanner struct {
 	genreTree          map[string][]string
 	tagMappings        []TagMapping
 	tagMappingsChecked bool
+	tagMappingsPending bool
 	scanning           *int32
 }
 
@@ -109,36 +110,41 @@ func New(musicDirs []string, db *db.DB, multiValueSettings map[*tags.Spec]tags.M
 	}
 }
 
-// applyTagMappingConfig forces a full rescan when the configured tag mappings
-// changed since the last scan, so cached values derived from the old mapping
-// are recomputed instead of lingering until their files change.
-func (s *Scanner) applyTagMappingConfig(opts ScanOptions) ScanOptions {
+// checkTagMappings flags a pending full rescan when the configured tag
+// mappings changed since the last applied mapping, so the admin UI can
+// prompt for it instead of cached values silently going stale.
+func (s *Scanner) checkTagMappings() {
 	if s.tagMappingsChecked || s.db == nil {
-		return opts
+		return
 	}
 	s.tagMappingsChecked = true
 
+	current := s.tagMappingsString()
+	stored, err := s.db.GetSetting(db.TagMappings)
+	if err != nil {
+		log.Printf("error reading tag-mappings setting: %v", err)
+		return
+	}
+	if stored == current {
+		return
+	}
+
+	s.tagMappingsPending = true
+	log.Println("tag mappings changed; run a full scan in the admin UI to apply them to existing library metadata")
+}
+
+func (s *Scanner) tagMappingsString() string {
 	parts := make([]string, 0, len(s.tagMappings))
 	for _, m := range s.tagMappings {
 		parts = append(parts, m.Raw+"="+m.Canonical)
 	}
-	current := strings.Join(parts, ",")
+	return strings.Join(parts, ",")
+}
 
-	stored, err := s.db.GetSetting(db.TagMappings)
-	if err != nil {
-		log.Printf("error reading tag-mappings setting: %v", err)
-		return opts
-	}
-	if stored == current {
-		return opts
-	}
-
-	log.Println("tag mappings changed, forcing full rescan")
-	if err := s.db.SetSetting(db.TagMappings, current); err != nil {
-		log.Printf("error saving tag-mappings setting: %v", err)
-	}
-	opts.IsFull = true
-	return opts
+// TagMappingsPending reports whether configured tag mappings are awaiting a
+// full scan to be applied to the existing library metadata.
+func (s *Scanner) TagMappingsPending() bool {
+	return s.tagMappingsPending
 }
 
 func (s *Scanner) IsScanning() bool    { return atomic.LoadInt32(s.scanning) == 1 }
@@ -155,7 +161,7 @@ func (s *Scanner) ScanAndClean(opts ScanOptions) (*State, error) {
 	}
 	defer s.StopScanning()
 
-	opts = s.applyTagMappingConfig(opts)
+	s.checkTagMappings()
 
 	start := time.Now()
 	st := &State{
@@ -200,6 +206,14 @@ func (s *Scanner) ScanAndClean(opts ScanOptions) (*State, error) {
 
 	if err := s.db.SetSetting(db.LastScanTime, strconv.FormatInt(time.Now().Unix(), 10)); err != nil {
 		return nil, fmt.Errorf("set scan time: %w", err)
+	}
+
+	if st.isFull && s.tagMappingsPending {
+		s.tagMappingsPending = false
+		if err := s.db.SetSetting(db.TagMappings, s.tagMappingsString()); err != nil {
+			log.Printf("error saving tag-mappings setting: %v", err)
+		}
+		log.Println("tag mappings applied")
 	}
 
 	return st, errors.Join(st.errs...)

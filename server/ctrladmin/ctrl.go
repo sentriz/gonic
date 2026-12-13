@@ -289,6 +289,7 @@ type templateData struct {
 	AllUsers                   []*db.User
 	LastScanTime               time.Time
 	IsScanning                 bool
+	TagMappingsPending         bool
 	TranscodePreferences       []*db.TranscodePreference
 	TranscodeFormatPreferences []*db.TranscodeFormatPreference
 	TranscodeProfiles          map[string]transcode.Profile
