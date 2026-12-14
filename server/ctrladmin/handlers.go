@@ -176,6 +176,31 @@ func (c *Controller) ServeUnlinkListenBrainzDo(r *http.Request) *Response {
 	return &Response{redirect: "/admin/home"}
 }
 
+func (c *Controller) ServeLinkFanarttvDo(r *http.Request) *Response {
+	token := r.FormValue("token")
+	if token == "" {
+		return &Response{
+			redirect: r.Referer(),
+			flashW:   []string{"please provide a token"},
+		}
+	}
+	user := r.Context().Value(CtxUser).(*db.User)
+	user.FanarttvToken = token
+	if err := c.dbc.Save(user).Error; err != nil {
+		return &Response{redirect: r.Referer(), flashW: []string{fmt.Sprintf("save user: %v", err)}}
+	}
+	return &Response{redirect: "/admin/home"}
+}
+
+func (c *Controller) ServeUnlinkFanarttvDo(r *http.Request) *Response {
+	user := r.Context().Value(CtxUser).(*db.User)
+	user.FanarttvToken = ""
+	if err := c.dbc.Save(user).Error; err != nil {
+		return &Response{redirect: r.Referer(), flashW: []string{fmt.Sprintf("save user: %v", err)}}
+	}
+	return &Response{redirect: "/admin/home"}
+}
+
 func (c *Controller) ServeChangeUsername(r *http.Request) *Response {
 	user, err := selectedUserIfAdmin(c, r)
 	if err != nil {

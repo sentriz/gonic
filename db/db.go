@@ -375,6 +375,7 @@ type User struct {
 	LastFMSession     string `sql:"default: null" json:"-"`
 	ListenBrainzURL   string `sql:"default: null" json:"-"`
 	ListenBrainzToken string `sql:"default: null" json:"-"`
+	FanarttvToken     string `sql:"default: null" json:"-"`
 	IsAdmin           bool   `sql:"default: null"`
 	Avatar            []byte `sql:"default: null"`
 }

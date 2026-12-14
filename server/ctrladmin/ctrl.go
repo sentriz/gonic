@@ -99,6 +99,8 @@ func New(dbc *db.DB, sessDB *gormstore.Store, scanner *scanner.Scanner, podcasts
 	c.Handle("POST /unlink_lastfm_do", userChain(resp(c.ServeUnlinkLastFMDo)))
 	c.Handle("POST /link_listenbrainz_do", userChain(resp(c.ServeLinkListenBrainzDo)))
 	c.Handle("POST /unlink_listenbrainz_do", userChain(resp(c.ServeUnlinkListenBrainzDo)))
+	c.Handle("POST /link_fanarttv_do", userChain(resp(c.ServeLinkFanarttvDo)))
+	c.Handle("POST /unlink_fanarttv_do", userChain(resp(c.ServeUnlinkFanarttvDo)))
 
 	c.Handle("POST /create_transcode_pref_do", userChain(resp(c.ServeCreateTranscodePrefDo)))
 	c.Handle("POST /delete_transcode_pref_do", userChain(resp(c.ServeDeleteTranscodePrefDo)))
