@@ -79,6 +79,29 @@ func TestScrobbleUnauthorized(t *testing.T) {
 	require.ErrorIs(t, err, listenbrainz.ErrListenBrainz)
 }
 
+func TestScrobbleSonosphere(t *testing.T) {
+	t.Parallel()
+
+	client := listenbrainz.NewClientCustom(
+		"agent",
+		newMockClient(t, func(w http.ResponseWriter, r *http.Request) {
+			require.Equal(t, "sonosphere.fm", r.Host)
+			require.Equal(t, http.MethodPost, r.Method)
+			require.Equal(t, "/1/submit-listens", r.URL.Path)
+			require.Equal(t, "Token listen-token", r.Header.Get("Authorization"))
+			w.WriteHeader(http.StatusOK)
+		}),
+	)
+
+	err := client.Scrobble(
+		db.User{ListenBrainzURL: "https://sonosphere.fm", ListenBrainzToken: "listen-token"},
+		scrobble.Track{Track: "title", Artist: "artist"},
+		time.Unix(1683804525, 0),
+		true,
+	)
+	require.NoError(t, err)
+}
+
 func TestScrobbleServerError(t *testing.T) {
 	t.Parallel()
 
