@@ -191,8 +191,15 @@ type Album struct {
 	Title    string     `xml:"title,attr,omitempty"    json:"title"`
 	Album    string     `xml:"album,attr,omitempty"    json:"album"`
 	ParentID *specid.ID `xml:"parent,attr,omitempty"   json:"parent,omitempty"`
-	IsDir    bool       `xml:"isDir,attr,omitempty"    json:"isDir,omitempty"`
 	CoverID  *specid.ID `xml:"coverArt,attr,omitempty" json:"coverArt,omitempty"`
+	IsDir    bool       `xml:"isDir,attr,omitempty"    json:"isDir,omitempty"`
+
+	IsCompilation bool           `xml:"isCompilation"      json:"isCompilation"`
+	ReleaseTypes  []string       `xml:"releaseTypes"       json:"releaseTypes"`
+	RecordLabels  []*RecordLabel `xml:"recordLabels"       json:"recordLabels"`
+	DiscTitles    []*DiscTitle   `xml:"discTitles"         json:"discTitles"`
+	MusicBrainzID string         `xml:"musicBrainzId,attr" json:"musicBrainzId"`
+	Version       string         `xml:"version,attr"       json:"version"`
 
 	Name       string        `xml:"name,attr"              json:"name"`
 	TrackCount int           `xml:"songCount,attr"         json:"songCount"`
@@ -203,13 +210,6 @@ type Album struct {
 	Genres     []*GenreRef   `xml:"genres"                 json:"genres"`
 	Year       int           `xml:"year,attr,omitempty"    json:"year,omitempty"`
 	Tracks     []*TrackChild `xml:"song,omitempty"         json:"song,omitempty"`
-
-	IsCompilation bool           `xml:"isCompilation"      json:"isCompilation"`
-	ReleaseTypes  []string       `xml:"releaseTypes"       json:"releaseTypes"`
-	RecordLabels  []*RecordLabel `xml:"recordLabels"       json:"recordLabels"`
-	DiscTitles    []*DiscTitle   `xml:"discTitles"         json:"discTitles"`
-	MusicBrainzID string         `xml:"musicBrainzId,attr" json:"musicBrainzId"`
-	Version       string         `xml:"version,attr"       json:"version"`
 
 	// star / rating
 	Starred       *time.Time `xml:"starred,attr,omitempty"         json:"starred,omitempty"`
