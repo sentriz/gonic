@@ -252,6 +252,58 @@ func TestUpdatedAlbumGenre(t *testing.T) {
 	assert.Equal(t, []string{"gen-a-upd", "gen-b-upd"}, genreStrings(updated))
 }
 
+func TestAlbumVersionDefaultSource(t *testing.T) {
+	t.Parallel()
+	m := mockfs.New(t)
+
+	m.SetTrack("artist-1/album-1/track-1.flac", func(tags *mockfs.TagInfo) {
+		normtag.Set(tags.Tags, normtag.Album, "album-1")
+		normtag.Set(tags.Tags, normtag.AlbumArtist, "artist-1")
+		normtag.Set(tags.Tags, normtag.Title, "track-1")
+	})
+
+	m.ScanAndClean()
+
+	var album db.Album
+	assert.NoError(t, m.DB().Where("right_path=?", "album-1").Find(&album).Error)
+	assert.Equal(t, "Deluxe Edition", album.TagVersion)
+}
+
+func TestAlbumVersionFromConfiguredTag(t *testing.T) {
+	t.Parallel()
+	m := mockfs.NewWithVersionTags(t, []string{"ALBUMVERSION"})
+
+	m.SetTrack("artist-2/album-2/track-2.flac", func(tags *mockfs.TagInfo) {
+		normtag.Set(tags.Tags, normtag.Album, "album-2")
+		normtag.Set(tags.Tags, normtag.AlbumArtist, "artist-2")
+		normtag.Set(tags.Tags, normtag.Title, "track-2")
+		normtag.Set(tags.Tags, "ALBUMVERSION", "Remastered 2019")
+	})
+
+	m.ScanAndClean()
+
+	var album db.Album
+	assert.NoError(t, m.DB().Where("right_path=?", "album-2").Find(&album).Error)
+	assert.Equal(t, "Remastered 2019", album.TagVersion)
+}
+
+func TestAlbumVersionConfiguredTagAbsent(t *testing.T) {
+	t.Parallel()
+	m := mockfs.NewWithVersionTags(t, []string{"ALBUMVERSION"})
+
+	m.SetTrack("artist-3/album-3/track-3.flac", func(tags *mockfs.TagInfo) {
+		normtag.Set(tags.Tags, normtag.Album, "album-3")
+		normtag.Set(tags.Tags, normtag.AlbumArtist, "artist-3")
+		normtag.Set(tags.Tags, normtag.Title, "track-3")
+	})
+
+	m.ScanAndClean()
+
+	var album db.Album
+	assert.NoError(t, m.DB().Where("right_path=?", "album-3").Find(&album).Error)
+	assert.Equal(t, "", album.TagVersion)
+}
+
 func genreStrings(album db.Album) []string {
 	var strs []string
 	for _, genre := range album.Genres {
