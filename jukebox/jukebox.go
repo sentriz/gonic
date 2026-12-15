@@ -85,7 +85,7 @@ func (j *Jukebox) Start(ctx context.Context, sockPath string, mpvExtraArgs []str
 		return fmt.Errorf("%w: v0.34.0+ required, found v%d.%d.%d", ErrMPVTooOld, major, minor, patch)
 	}
 
-	if _, err := j.conn.Call("observe_property", 0, "seekable"); err != nil {
+	if _, err := call(j.conn, "observe_property", 0, "seekable"); err != nil {
 		return fmt.Errorf("observe property: %w", err)
 	}
 
@@ -146,20 +146,20 @@ func (j *Jukebox) SetPlaylist(items []string) error {
 	}
 
 	if newPlayingIndex < 0 {
-		if _, err := j.conn.Call("loadlist", tmp.Name(), "replace"); err != nil {
+		if _, err := call(j.conn, "loadlist", tmp.Name(), "replace"); err != nil {
 			return fmt.Errorf("load list: %w", err)
 		}
 		return nil
 	}
 
-	if _, err := j.conn.Call("playlist-clear"); err != nil { // leaves current at index 0
+	if _, err := call(j.conn, "playlist-clear"); err != nil { // leaves current at index 0
 		return fmt.Errorf("clear playlist: %w", err)
 	}
-	if _, err := j.conn.Call("loadlist", tmp.Name(), "append-play"); err != nil {
+	if _, err := call(j.conn, "loadlist", tmp.Name(), "append-play"); err != nil {
 		return fmt.Errorf("load list: %w", err)
 	}
 	if newPlayingIndex > 0 {
-		if _, err := j.conn.Call("playlist-move", 0, newPlayingIndex+1); err != nil {
+		if _, err := call(j.conn, "playlist-move", 0, newPlayingIndex+1); err != nil {
 			return fmt.Errorf("playlist move: %w", err)
 		}
 	}
@@ -177,7 +177,7 @@ func (j *Jukebox) AppendToPlaylist(items []string) error {
 	for _, item := range items {
 		fmt.Fprintln(tmp, item)
 	}
-	if _, err := j.conn.Call("loadlist", tmp.Name(), "append"); err != nil {
+	if _, err := call(j.conn, "loadlist", tmp.Name(), "append"); err != nil {
 		return fmt.Errorf("load list: %w", err)
 	}
 	return nil
@@ -186,7 +186,7 @@ func (j *Jukebox) AppendToPlaylist(items []string) error {
 func (j *Jukebox) RemovePlaylistIndex(i int) error {
 	defer lock(&j.mu)()
 
-	if _, err := j.conn.Call("playlist-remove", i); err != nil {
+	if _, err := call(j.conn, "playlist-remove", i); err != nil {
 		return fmt.Errorf("playlist remove: %w", err)
 	}
 	return nil
@@ -203,7 +203,7 @@ func (j *Jukebox) SkipToPlaylistIndex(i int, offsetSecs int) error {
 	}
 
 	if offsetSecs > 0 {
-		if err := j.conn.Set("pause", true); err != nil {
+		if _, err := call(j.conn, "set_property", "pause", true); err != nil {
 			return fmt.Errorf("pause: %w", err)
 		}
 	}
@@ -211,7 +211,7 @@ func (j *Jukebox) SkipToPlaylistIndex(i int, offsetSecs int) error {
 	ch, stop := j.conn.NewEventListener()
 	defer close(stop)
 
-	if _, err := j.conn.Call("playlist-play-index", i); err != nil {
+	if _, err := call(j.conn, "playlist-play-index", i); err != nil {
 		return fmt.Errorf("playlist play index: %w", err)
 	}
 
@@ -219,12 +219,12 @@ func (j *Jukebox) SkipToPlaylistIndex(i int, offsetSecs int) error {
 		if err := waitFor(ch, matchEventSeekable); err != nil {
 			return fmt.Errorf("waiting for file load: %w", err)
 		}
-		if _, err := j.conn.Call("seek", offsetSecs, "absolute"); err != nil {
+		if _, err := call(j.conn, "seek", offsetSecs, "absolute"); err != nil {
 			return fmt.Errorf("seek: %w", err)
 		}
 	}
 
-	if err := j.conn.Set("pause", false); err != nil {
+	if _, err := call(j.conn, "set_property", "pause", false); err != nil {
 		return fmt.Errorf("play: %w", err)
 	}
 	return nil
@@ -233,7 +233,7 @@ func (j *Jukebox) SkipToPlaylistIndex(i int, offsetSecs int) error {
 func (j *Jukebox) ClearPlaylist() error {
 	defer lock(&j.mu)()
 
-	if _, err := j.conn.Call("playlist-clear"); err != nil {
+	if _, err := call(j.conn, "playlist-clear"); err != nil {
 		return fmt.Errorf("seek: %w", err)
 	}
 	return nil
@@ -242,7 +242,7 @@ func (j *Jukebox) ClearPlaylist() error {
 func (j *Jukebox) Pause() error {
 	defer lock(&j.mu)()
 
-	if err := j.conn.Set("pause", true); err != nil {
+	if _, err := call(j.conn, "set_property", "pause", true); err != nil {
 		return fmt.Errorf("pause: %w", err)
 	}
 	return nil
@@ -251,7 +251,7 @@ func (j *Jukebox) Pause() error {
 func (j *Jukebox) Play() error {
 	defer lock(&j.mu)()
 
-	if err := j.conn.Set("pause", false); err != nil {
+	if _, err := call(j.conn, "set_property", "pause", false); err != nil {
 		return fmt.Errorf("pause: %w", err)
 	}
 	return nil
@@ -260,7 +260,7 @@ func (j *Jukebox) Play() error {
 func (j *Jukebox) SetVolumePct(v int) error {
 	defer lock(&j.mu)()
 
-	if err := j.conn.Set("volume", v); err != nil {
+	if _, err := call(j.conn, "set_property", "volume", v); err != nil {
 		return fmt.Errorf("set volume: %w", err)
 	}
 	return nil
@@ -318,7 +318,7 @@ func (j *Jukebox) GetStatus() (*Status, error) {
 }
 
 func getDecode(conn *mpvipc.Connection, dest any, property string) error {
-	raw, err := conn.Get(property)
+	raw, err := call(conn, "get_property", property)
 	if err != nil {
 		return fmt.Errorf("get property: %w", err)
 	}
@@ -341,6 +341,34 @@ type (
 		Playing  bool
 	}
 )
+
+// mpvCallTimeout bounds every request to mpv. mpvipc waits for a reply forever, and the
+// jukebox holds its lock meanwhile, so one unanswered request would block every jukebox
+// endpoint until gonic restarts.
+var mpvCallTimeout = 10 * time.Second
+
+func call(conn *mpvipc.Connection, args ...any) (any, error) {
+	type result struct {
+		data any
+		err  error
+	}
+	// buffered so a late reply doesn't block the goroutine
+	ch := make(chan result, 1)
+	go func() {
+		data, err := conn.Call(args...)
+		ch <- result{data, err}
+	}()
+
+	timer := time.NewTimer(mpvCallTimeout)
+	defer timer.Stop()
+
+	select {
+	case r := <-ch:
+		return r.data, r.err
+	case <-timer.C:
+		return nil, fmt.Errorf("%v: %w", args[0], ErrMPVTimeout)
+	}
+}
 
 func waitUntil(timeout time.Duration, f func() bool) bool {
 	quit := time.NewTicker(timeout)
