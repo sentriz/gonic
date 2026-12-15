@@ -76,6 +76,7 @@
             </form>
         {{ end }}
         {{ if .IsScanning }}<p class="text-green-500 col-span-full">scan in progress...</p>{{ end }}
+        {{ if .TagMappingsPending }}<p class="col-span-full text-red-500">tag mappings changed. run a slow scan to apply them to the existing library.</p>{{ end }}
     </div>
 {{ end }}
 

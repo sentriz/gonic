@@ -27,13 +27,16 @@ type MockFS struct {
 	db        *db.DB
 }
 
-func New(tb testing.TB) *MockFS                        { return newMockFS(tb, []string{""}, "") }
-func NewWithDirs(tb testing.TB, dirs []string) *MockFS { return newMockFS(tb, dirs, "") }
+func New(tb testing.TB) *MockFS                        { return newMockFS(tb, []string{""}, "", nil) }
+func NewWithDirs(tb testing.TB, dirs []string) *MockFS { return newMockFS(tb, dirs, "", nil) }
 func NewWithExcludePattern(tb testing.TB, excludePattern string) *MockFS {
-	return newMockFS(tb, []string{""}, excludePattern)
+	return newMockFS(tb, []string{""}, excludePattern, nil)
+}
+func NewWithTagMappings(tb testing.TB, tagMappings []scanner.TagMapping) *MockFS {
+	return newMockFS(tb, []string{""}, "", tagMappings)
 }
 
-func newMockFS(tb testing.TB, dirs []string, excludePattern string) *MockFS {
+func newMockFS(tb testing.TB, dirs []string, excludePattern string, tagMappings []scanner.TagMapping) *MockFS {
 	tb.Helper()
 
 	dbc, err := db.NewMock(deps.DBDriverOptions())
@@ -68,7 +71,7 @@ func newMockFS(tb testing.TB, dirs []string, excludePattern string) *MockFS {
 	}
 
 	tagReader := &tagReader{paths: map[string]*TagInfo{}}
-	scanner := scanner.New(absDirs, dbc, multiValueSettings, tagReader, excludePattern, true, nil)
+	scanner := scanner.New(absDirs, dbc, multiValueSettings, tagReader, excludePattern, true, nil, tagMappings, false)
 
 	return &MockFS{
 		t:         tb,

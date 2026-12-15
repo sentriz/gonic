@@ -212,6 +212,7 @@ const (
 	LastFMSecret   SettingKey = "lastfm_secret"
 	LastFMLanguage SettingKey = "lastfm_language"
 	LastScanTime   SettingKey = "last_scan_time"
+	TagMappings    SettingKey = "tag_mappings"
 )
 
 func (db *DB) GetSetting(key SettingKey) (string, error) {
