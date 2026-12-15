@@ -12,6 +12,7 @@ import (
 
 	playlistp "go.senan.xyz/gonic/playlist"
 	"go.senan.xyz/gonic/server/ctrlsubsonic/spec"
+	"go.senan.xyz/gonic/server/ctrlsubsonic/specidpaths"
 )
 
 // pinPlaylistTimes pins file mtimes -- getPlaylists reads them as UpdatedAt.
@@ -49,6 +50,54 @@ func TestGetPlaylist(t *testing.T) {
 	f.run(t, f.contr.ServeGetPlaylist, f.admin,
 		query{url.Values{"id": {f.sharedPlaylistID()}}, "shared", false},
 	)
+}
+
+// getPlaylists counts a playlist's songs as getPlaylist lists them: an entry whose file is no longer in
+// the library is neither listed nor counted.
+func TestGetPlaylistsCountsTheSongsGetPlaylistLists(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	// with no podcasts path, every path would look like a podcast episode's
+	f.contr.podcastsPath = filepath.Join(t.TempDir(), "podcasts")
+
+	found, err := specidpaths.Locate(f.contr.dbc, *f.trackAB1.SID())
+	if err != nil {
+		t.Fatalf("locate track: %v", err)
+	}
+	path := filepath.Join("1", "with-a-gone-song.m3u")
+	if err := f.contr.playlistStore.Write(path, &playlistp.Playlist{
+		UserID: f.admin.ID,
+		Name:   "with a gone song",
+		Items:  []string{found.AbsPath(), filepath.Join(f.contr.playlistStore.BasePath(), "gone.flac")},
+	}); err != nil {
+		t.Fatalf("write playlist: %v", err)
+	}
+	id := playlistIDEncode(path)
+
+	decode := func(body string) spec.Response {
+		var sub spec.SubsonicResponse
+		if err := json.Unmarshal([]byte(body), &sub); err != nil {
+			t.Fatalf("unmarshal: %v", err)
+		}
+		return sub.Response
+	}
+	one := decode(f.query(t, f.contr.ServeGetPlaylist, f.admin, url.Values{"id": {id.String()}})).Playlist
+	if one == nil || len(one.List) != 1 || one.SongCount != 1 || one.Duration == 0 {
+		t.Fatalf("getPlaylist: want the one song found, got %+v", one)
+	}
+	var listed *spec.Playlist
+	for _, pl := range decode(f.query(t, f.contr.ServeGetPlaylists, f.admin, url.Values{})).Playlists.List {
+		if pl.ID == id {
+			listed = pl
+		}
+	}
+	if listed == nil {
+		t.Fatalf("getPlaylists: playlist not listed")
+	}
+	if listed.SongCount != one.SongCount || listed.Duration != one.Duration || len(listed.List) != 0 {
+		t.Fatalf("getPlaylists: want songCount %d and duration %d without songs, got songCount %d, duration %d, %d songs",
+			one.SongCount, one.Duration, listed.SongCount, listed.Duration, len(listed.List))
+	}
 }
 
 func TestCreateOrUpdatePlaylist(t *testing.T) {
