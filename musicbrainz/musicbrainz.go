@@ -35,35 +35,72 @@ type Client struct {
 }
 
 func NewClient(userAgent string) *Client {
+
 	return &Client{
-		BaseURL:    BaseURL,
-		HTTPClient: http.DefaultClient,
-		UserAgent:  userAgent,
-		Limiter:    rate.NewLimiter(rate.Every(time.Second), 1),
+		BaseURL: BaseURL,
+		HTTPClient: &http.Client{
+			Transport: &retryTransport{},
+		},
+		UserAgent: userAgent,
+		Limiter:   rate.NewLimiter(rate.Every(time.Second), 1),
 	}
 }
 
 func (c *Client) GetArtist(ctx context.Context, mbid string, inc ...string) (*Artist, error) {
 	var a Artist
-	if err := c.get(ctx, "artist", mbid, inc, &a); err != nil {
+	if err := c.getInc(ctx, "artist", mbid, inc, &a); err != nil {
 		return nil, err
 	}
 	return &a, nil
 }
 
+func (c *Client) GetArtistByName(ctx context.Context, name string) (*Artist, error) {
+	type artistByNameRet struct {
+		Artists []Artist `json:"artists"`
+	}
+
+	vals := url.Values{}
+	var (
+		as artistByNameRet
+	)
+
+	vals.Set("query", "artist:"+name)
+	vals.Set("limit", "1")
+
+	if err := c.get(ctx, "artist", "", vals, &as); err != nil {
+		return nil, err
+	}
+
+	if len(as.Artists) == 0 {
+		return &Artist{}, nil
+	}
+
+	return &(as.Artists[0]), nil
+}
+
 func (c *Client) GetRelease(ctx context.Context, mbid string, inc ...string) (*Release, error) {
 	var r Release
-	if err := c.get(ctx, "release", mbid, inc, &r); err != nil {
+	if err := c.getInc(ctx, "release", mbid, inc, &r); err != nil {
 		return nil, err
 	}
 	return &r, nil
 }
 
-func (c *Client) get(ctx context.Context, entity, mbid string, inc []string, dest any) error {
+func (c *Client) getInc(ctx context.Context, entity, mbid string, inc []string, dest any) error {
 	q := url.Values{}
-	q.Set("fmt", "json")
 	if len(inc) > 0 {
 		q.Set("inc", strings.Join(inc, "+"))
+	}
+
+	return c.get(ctx, entity, mbid, q, dest)
+}
+
+func (c *Client) get(ctx context.Context, entity, mbid string, params url.Values, dest any) error {
+	q := url.Values{}
+	q.Set("fmt", "json")
+
+	for k, v := range params {
+		q[k] = append(q[k], v...)
 	}
 
 	u, err := url.Parse(c.BaseURL)
