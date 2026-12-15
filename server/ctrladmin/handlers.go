@@ -203,6 +203,23 @@ func (c *Controller) ServeUnlinkFanarttvDo(r *http.Request) *Response {
 	return &Response{redirect: "/admin/home"}
 }
 
+func (c *Controller) ServeBustArtistCacheDo(r *http.Request) *Response {
+	tx := c.dbc.BeginTx(r.Context(), nil)
+	if tx.Error != nil {
+		return &Response{redirect: r.Referer(), flashW: []string{fmt.Sprintf("init transaction error: %v", tx.Error)}}
+	}
+	defer tx.Rollback()
+
+	tx.Where("1 = 1").Delete(&db.ArtistInfo{}) // drop all artist info, will be recreated
+
+	err := tx.Commit().Error
+	if err != nil {
+		return &Response{redirect: r.Referer(), flashW: []string{fmt.Sprintf("commit transaction error: %v", err)}}
+	}
+
+	return &Response{redirect: "/admin/home"}
+}
+
 func (c *Controller) ServeChangeUsername(r *http.Request) *Response {
 	user, err := selectedUserIfAdmin(c, r)
 	if err != nil {

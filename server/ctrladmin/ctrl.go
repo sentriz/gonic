@@ -106,6 +106,7 @@ func New(dbc *db.DB, sessDB *gormstore.Store, scanner *scanner.Scanner, podcasts
 	c.Handle("POST /delete_transcode_format_pref_do", userChain(resp(c.ServeDeleteTranscodeFormatPrefDo)))
 
 	// admin routes (if session is valid, and is admin)
+	c.Handle("POST /bust_artist_cache_do", adminChain(resp(c.ServeBustArtistCacheDo)))
 	c.Handle("POST /link_fanarttv_do", adminChain(resp(c.ServeLinkFanarttvDo)))
 	c.Handle("POST /unlink_fanarttv_do", adminChain(resp(c.ServeUnlinkFanarttvDo)))
 	c.Handle("GET /create_user", adminChain(resp(c.ServeCreateUser)))

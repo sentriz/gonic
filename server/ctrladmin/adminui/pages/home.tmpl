@@ -260,5 +260,20 @@
 {{ end }}
 {{ end }}
 
+{{ if .User.IsAdmin }}
+{{ component "block" (props .
+    "Icon" "folder-tree"
+    "Name" "re-create artist cache"
+    "Desc" "fetch artist descriptions, images from the configured services for more accurate data"
+) }}    
+    <div class="flex flex-col gap-2 items-end">
+        <form class="contents" action="{{ path "/admin/bust_artist_cache_do" }}" method="post">
+            <input type="submit" value="re-create">
+        </form>
+    </div>
+{{ end }}
+{{ end }}
+
+
 {{ end }}
 {{ end }}
