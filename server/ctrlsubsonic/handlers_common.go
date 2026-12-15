@@ -81,7 +81,7 @@ func (c *Controller) ServeScrobble(r *http.Request) *spec.Response {
 
 		scrobbleTrack.Track = track.TagTitle
 		scrobbleTrack.Artist = track.TagTrackArtist
-		scrobbleTrack.Album = track.Album.TagTitle
+		scrobbleTrack.Album = cmp.Or(track.TagAlbum, track.Album.TagTitle)
 		scrobbleTrack.AlbumArtist = track.Album.TagAlbumArtist
 		scrobbleTrack.TrackNumber = uint(track.TagTrackNumber)
 		scrobbleTrack.Duration = time.Second * time.Duration(track.Length)
