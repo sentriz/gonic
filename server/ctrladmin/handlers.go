@@ -46,7 +46,11 @@ func (c *Controller) ServeHome(r *http.Request) *Response {
 		return &Response{code: 500, err: fmt.Sprintf("error getting lastfm api key: %v", err)}
 	}
 	data.DefaultListenBrainzURL = listenbrainz.BaseURL
-
+	// fanart.tv box
+	data.CurrentFanarttvAPIKey, err = c.dbc.GetSetting(db.FanarttvAPIKey)
+	if err != nil {
+		return &Response{code: 500, err: fmt.Sprintf("error getting fanart.tv api key: %v", err)}
+	}
 	// users box
 	allUsersQ := c.dbc.DB
 	if !user.IsAdmin {
@@ -184,19 +188,17 @@ func (c *Controller) ServeLinkFanarttvDo(r *http.Request) *Response {
 			flashW:   []string{"please provide a token"},
 		}
 	}
-	user := r.Context().Value(CtxUser).(*db.User)
-	user.FanarttvToken = token
-	if err := c.dbc.Save(user).Error; err != nil {
-		return &Response{redirect: r.Referer(), flashW: []string{fmt.Sprintf("save user: %v", err)}}
+
+	if err := c.dbc.SetSetting(db.FanarttvAPIKey, token); err != nil {
+		return &Response{redirect: r.Referer(), flashW: []string{fmt.Sprintf("couldn't store fanart.tv api key: %v", err)}}
 	}
+
 	return &Response{redirect: "/admin/home"}
 }
 
 func (c *Controller) ServeUnlinkFanarttvDo(r *http.Request) *Response {
-	user := r.Context().Value(CtxUser).(*db.User)
-	user.FanarttvToken = ""
-	if err := c.dbc.Save(user).Error; err != nil {
-		return &Response{redirect: r.Referer(), flashW: []string{fmt.Sprintf("save user: %v", err)}}
+	if err := c.dbc.SetSetting(db.FanarttvAPIKey, ""); err != nil {
+		return &Response{redirect: r.Referer(), flashW: []string{fmt.Sprintf("couldn't remove fanart.tv api key: %v", err)}}
 	}
 	return &Response{redirect: "/admin/home"}
 }

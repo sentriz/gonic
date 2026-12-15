@@ -99,8 +99,6 @@ func New(dbc *db.DB, sessDB *gormstore.Store, scanner *scanner.Scanner, podcasts
 	c.Handle("POST /unlink_lastfm_do", userChain(resp(c.ServeUnlinkLastFMDo)))
 	c.Handle("POST /link_listenbrainz_do", userChain(resp(c.ServeLinkListenBrainzDo)))
 	c.Handle("POST /unlink_listenbrainz_do", userChain(resp(c.ServeUnlinkListenBrainzDo)))
-	c.Handle("POST /link_fanarttv_do", userChain(resp(c.ServeLinkFanarttvDo)))
-	c.Handle("POST /unlink_fanarttv_do", userChain(resp(c.ServeUnlinkFanarttvDo)))
 
 	c.Handle("POST /create_transcode_pref_do", userChain(resp(c.ServeCreateTranscodePrefDo)))
 	c.Handle("POST /delete_transcode_pref_do", userChain(resp(c.ServeDeleteTranscodePrefDo)))
@@ -108,6 +106,8 @@ func New(dbc *db.DB, sessDB *gormstore.Store, scanner *scanner.Scanner, podcasts
 	c.Handle("POST /delete_transcode_format_pref_do", userChain(resp(c.ServeDeleteTranscodeFormatPrefDo)))
 
 	// admin routes (if session is valid, and is admin)
+	c.Handle("POST /link_fanarttv_do", adminChain(resp(c.ServeLinkFanarttvDo)))
+	c.Handle("POST /unlink_fanarttv_do", adminChain(resp(c.ServeUnlinkFanarttvDo)))
 	c.Handle("GET /create_user", adminChain(resp(c.ServeCreateUser)))
 	c.Handle("POST /create_user_do", adminChain(resp(c.ServeCreateUserDo)))
 	c.Handle("GET /update_lastfm_api_key", adminChain(resp(c.ServeUpdateLastFMAPIKey)))
@@ -296,6 +296,8 @@ type templateData struct {
 	TranscodeProfiles          map[string]transcode.Profile
 	TranscodeProfilesByCodec   map[transcode.CodecName][]string
 	TranscodeFormatsExhausted  bool
+
+	CurrentFanarttvAPIKey string
 
 	CurrentLastFMAPIKey    string
 	CurrentLastFMAPISecret string

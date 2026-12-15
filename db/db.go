@@ -212,6 +212,7 @@ const (
 	LastFMSecret   SettingKey = "lastfm_secret"
 	LastFMLanguage SettingKey = "lastfm_language"
 	LastScanTime   SettingKey = "last_scan_time"
+	FanarttvAPIKey SettingKey = "fanart_tv_api_key"
 )
 
 func (db *DB) GetSetting(key SettingKey) (string, error) {
@@ -375,7 +376,6 @@ type User struct {
 	LastFMSession     string `sql:"default: null" json:"-"`
 	ListenBrainzURL   string `sql:"default: null" json:"-"`
 	ListenBrainzToken string `sql:"default: null" json:"-"`
-	FanarttvToken     string `sql:"default: null" json:"-"`
 	IsAdmin           bool   `sql:"default: null"`
 	Avatar            []byte `sql:"default: null"`
 }
