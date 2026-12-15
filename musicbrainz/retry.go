@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	attempts = 10                     // total tries, including the first
+	attempts = 30                     // total tries, including the first
 	base     = 800 * time.Millisecond // fallback backoff when no Retry-After
 	maxWait  = 30 * time.Second       // cap on any single wait
 )

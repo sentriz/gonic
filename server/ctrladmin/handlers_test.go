@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.senan.xyz/gonic/db"
 	"go.senan.xyz/gonic/deps"
+	"go.senan.xyz/gonic/fanarttv"
 	"go.senan.xyz/gonic/infocache/albuminfocache"
 	"go.senan.xyz/gonic/infocache/artistinfocache"
 	"go.senan.xyz/gonic/lastfm"
@@ -86,7 +87,8 @@ func TestUpdateLastFMLanguage(t *testing.T) {
 				language, err := dbc.GetSetting(db.LastFMLanguage)
 				return "key", "secret", language, err
 			})
-			artistCache := artistinfocache.New(dbc, client, nil)
+			ftv := fanarttv.NewClient(func(_ context.Context) (string, error) { return "", nil })
+			artistCache := artistinfocache.New(dbc, client, nil, ftv)
 			albumCache := albuminfocache.New(dbc, client, nil)
 			artistInfo, err := artistCache.GetOrLookup(context.Background(), artist.ID)
 			require.NoError(t, err)

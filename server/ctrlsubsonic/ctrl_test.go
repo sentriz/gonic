@@ -23,6 +23,7 @@ import (
 	"go.senan.xyz/wrtag/tags/normtag"
 
 	_ "go.senan.xyz/gonic/deps"
+	"go.senan.xyz/gonic/fanarttv"
 
 	"go.senan.xyz/gonic"
 	"go.senan.xyz/gonic/db"
@@ -433,12 +434,12 @@ func newFixture(tb testing.TB) *fixture {
 		},
 	))
 	require.NoError(tb, os.WriteFile(filepath.Join(playlistDir, "1", "shared.jpg"), nil, 0o600))
-
+	ftv := fanarttv.NewClient(func(_ context.Context) (string, error) { return "", nil })
 	f.contr = &Controller{
 		dbc:              dbc,
 		musicPaths:       musicPaths,
 		transcoder:       transcode.NewFFmpegTranscoder(),
-		artistInfoCache:  artistinfocache.New(dbc, nil, nil),
+		artistInfoCache:  artistinfocache.New(dbc, nil, nil, ftv),
 		albumInfoCache:   albuminfocache.New(dbc, nil, nil),
 		playlistStore:    playlistStore,
 		resolveProxyPath: func(in string) string { return in },
