@@ -291,7 +291,7 @@ type Track struct {
 	Container            string         `sql:"default: null"`
 	TagTitle             string         `sql:"default: null"`
 	TagTitleUDec         string         `sql:"default: null"`
-	TagAlbum             string         `sql:"default: null"` // set when the file's own ALBUM tag differs from its parent folder's
+	TagAlbum             string         `sql:"default: null"` // the file's own ALBUM tag, preferred over the album's when present
 	TagTrackArtist       string         `sql:"default: null"`
 	TagTrackArtistCredit string         `sql:"default: null"` // set when ARTIST_CREDIT differs from ARTIST
 	TagComposer          string         `sql:"default: null"`

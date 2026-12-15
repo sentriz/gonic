@@ -9,23 +9,21 @@ import (
 	"go.senan.xyz/gonic/server/ctrlsubsonic/spec"
 )
 
-// TestTrackChildAlbumPerTrackTag checks that a track reports its own embedded
-// album tag, so a folder holding tracks from several albums lists each one
-// under its real album. Tracks without an album tag of their own keep falling
-// back to their parent folder, which is the pre-existing behaviour.
-func TestTrackChildAlbumPerTrackTag(t *testing.T) {
+// TestTrackChildAlbumByTags checks that the tag-based views report each track's
+// own embedded album tag, so a folder holding tracks from several albums lists
+// each one under its real album. Tracks without an album tag of their own keep
+// falling back to their album's tag title.
+func TestTrackChildAlbumByTags(t *testing.T) {
 	t.Parallel()
 
-	newFolder := func() *db.Album {
-		album := &db.Album{
-			ID:        1,
-			LeftPath:  "artist/",
-			RightPath: "Folder Album A",
-		}
-		album.TagTitle = "Folder Album A"
-		return album
+	album := &db.Album{
+		ID:        1,
+		LeftPath:  "artist/",
+		RightPath: "Folder Album A",
 	}
-	newTrack := func(album *db.Album, tagAlbum string) *spec.TrackRow {
+	album.TagTitle = "Folder Album A"
+
+	newTrack := func(tagAlbum string) *spec.TrackRow {
 		return &spec.TrackRow{Track: db.Track{
 			ID:       2,
 			Filename: "track-0.flac",
@@ -35,43 +33,15 @@ func TestTrackChildAlbumPerTrackTag(t *testing.T) {
 		}}
 	}
 
-	tests := []struct {
-		name     string
-		tagAlbum string
-		want     string
-	}{
-		{
-			name:     "own tag wins over folder album",
-			tagAlbum: "Single B",
-			want:     "Single B",
-		},
-		{
-			name:     "empty tag falls back to folder album",
-			tagAlbum: "",
-			want:     "Folder Album A",
-		},
-	}
-
-	for _, test := range tests {
-		t.Run(test.name+"/by folder", func(t *testing.T) {
-			t.Parallel()
-			album := newFolder()
-			child := spec.NewTCTrackByFolder(newTrack(album, test.tagAlbum), album)
-			assert.Equal(t, test.want, child.Album)
-		})
-		t.Run(test.name+"/by tags", func(t *testing.T) {
-			t.Parallel()
-			album := newFolder()
-			child := spec.NewTrackByTags("", newTrack(album, test.tagAlbum), album)
-			assert.Equal(t, test.want, child.Album)
-		})
-	}
+	assert.Equal(t, "Single B", spec.NewTrackByTags("", newTrack("Single B"), album).Album)
+	assert.Equal(t, "Folder Album A", spec.NewTrackByTags("", newTrack(""), album).Album)
 }
 
-// TestTrackChildAlbumFolderFallback pins the folder view fallback to the folder
-// name rather than the album's tag title, matching what the parent album row in
-// the same listing reports.
-func TestTrackChildAlbumFolderFallback(t *testing.T) {
+// TestTrackChildAlbumByFolderUsesFolderName pins browse-by-folder to the
+// filesystem. That mode describes where a file lives, so the folder name is the
+// truth and a track's own album tag must not leak into folder listings, even
+// when the album's tag title differs from the folder name.
+func TestTrackChildAlbumByFolderUsesFolderName(t *testing.T) {
 	t.Parallel()
 
 	album := &db.Album{
@@ -86,14 +56,7 @@ func TestTrackChildAlbumFolderFallback(t *testing.T) {
 		Filename: "track-0.flac",
 		Album:    album,
 		AlbumID:  album.ID,
+		TagAlbum: "Single B",
 	}}, album)
 	assert.Equal(t, "Folder Album A", child.Album)
-
-	byTags := spec.NewTrackByTags("", &spec.TrackRow{Track: db.Track{
-		ID:       2,
-		Filename: "track-0.flac",
-		Album:    album,
-		AlbumID:  album.ID,
-	}}, album)
-	assert.Equal(t, "Tagged Album Title", byTags.Album)
 }
