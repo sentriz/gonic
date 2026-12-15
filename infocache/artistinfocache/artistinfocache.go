@@ -13,6 +13,7 @@ import (
 
 	"github.com/jinzhu/gorm"
 	"go.senan.xyz/gonic/db"
+	"go.senan.xyz/gonic/fanarttv"
 	"go.senan.xyz/gonic/lastfm"
 	"go.senan.xyz/gonic/musicbrainz"
 )
@@ -23,10 +24,11 @@ type ArtistInfoCache struct {
 	db           *db.DB
 	lastfmClient *lastfm.Client
 	mbClient     *musicbrainz.Client
+	faClient     *fanarttv.Client
 }
 
-func New(db *db.DB, lastfmClient *lastfm.Client, mbClient *musicbrainz.Client) *ArtistInfoCache {
-	return &ArtistInfoCache{db: db, lastfmClient: lastfmClient, mbClient: mbClient}
+func New(db *db.DB, lastfmClient *lastfm.Client, mbClient *musicbrainz.Client, faClient *fanarttv.Client) *ArtistInfoCache {
+	return &ArtistInfoCache{db: db, lastfmClient: lastfmClient, mbClient: mbClient, faClient: faClient}
 }
 
 func (a *ArtistInfoCache) GetOrLookup(ctx context.Context, artistID int) (*db.ArtistInfo, error) {
@@ -93,12 +95,17 @@ func (a *ArtistInfoCache) Lookup(ctx context.Context, artist *db.Artist) (*db.Ar
 		artistInfo.SetLastFMSimilarArtists(lastFMSimilar)
 	}
 
-	if mbArtist := musicBrainzArtist(ctx, a.mbClient, mbid); mbArtist != nil {
+	mbArtist := musicBrainzArtist(ctx, a.mbClient, mbid)
+	if mbArtist == nil {
+		mbArtist = musicBrainzArtistByName(ctx, a.mbClient, artist.Name)
+	}
+
+	if mbArtist != nil {
 		setMusicBrainzInfo(&artistInfo, mbArtist)
 
 		related, err := musicBrainzRelatedArtists(ctx, a.mbClient, mbArtist)
 		if err != nil {
-			log.Printf("error fetching musicbrainz related artists for %s: %v", mbid, err)
+			log.Printf("error fetching musicbrainz related artists for %s: %v\n", mbid, err)
 			// non-fatal
 		}
 		if len(related) > 0 {
@@ -106,8 +113,17 @@ func (a *ArtistInfoCache) Lookup(ctx context.Context, artist *db.Artist) (*db.Ar
 		}
 	}
 
-	if image := lastFMArtistImage(a.lastfmClient, info.URL); image != "" {
-		artistInfo.ImageURL = image
+	artistImage, err := a.faClient.FetchArtistImage(ctx, artistInfo.MusicBrainzID)
+	if err != nil {
+		log.Println(err) // non-fatal
+	}
+
+	artistInfo.ImageURL = artistImage
+
+	if artistInfo.ImageURL == "" {
+		if image := lastFMArtistImage(a.lastfmClient, info.URL); image != "" {
+			artistInfo.ImageURL = image
+		}
 	}
 
 	if tracks := lastFMTopTracks(a.lastfmClient, artist.Name); len(tracks) > 0 {
@@ -213,6 +229,19 @@ func musicBrainzArtist(ctx context.Context, mbClient *musicbrainz.Client, mbid s
 	return artist
 }
 
+func musicBrainzArtistByName(ctx context.Context, mbClient *musicbrainz.Client, name string) *musicbrainz.Artist {
+	if mbClient == nil || name == "" {
+		return nil
+	}
+	artist, err := mbClient.GetArtistByName(ctx, name)
+	if err != nil {
+		log.Printf("error fetching musicbrainz artist by name %s: %v", name, err)
+		return nil
+	}
+
+	return artist
+}
+
 func musicBrainzRelatedArtists(ctx context.Context, mbClient *musicbrainz.Client, artist *musicbrainz.Artist) ([]string, error) {
 	seen := map[string]struct{}{artist.ID: {}}
 	return walkMusicBrainzRelatedArtists(ctx, mbClient, artist, seen, 0)
@@ -255,6 +284,7 @@ func setMusicBrainzInfo(info *db.ArtistInfo, artist *musicbrainz.Artist) {
 	info.MusicBrainzType = artist.Type
 	info.MusicBrainzDisambiguation = artist.Disambiguation
 	info.MusicBrainzBeginDate = artist.LifeSpan.Begin
+	info.MusicBrainzID = artist.ID
 
 	info.MusicBrainzEndDate = ""
 	if artist.LifeSpan.Ended {
