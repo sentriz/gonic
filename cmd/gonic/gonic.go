@@ -32,6 +32,7 @@ import (
 	"go.senan.xyz/gonic/cache"
 	"go.senan.xyz/gonic/db"
 	"go.senan.xyz/gonic/deps"
+	"go.senan.xyz/gonic/fanarttv"
 	"go.senan.xyz/gonic/handlerutil"
 	"go.senan.xyz/gonic/infocache/albuminfocache"
 	"go.senan.xyz/gonic/infocache/artistinfocache"
@@ -234,9 +235,19 @@ func main() {
 		return apiKey, secret, language, nil
 	}
 
+	fanarttvTokenFunc := func(ctx context.Context) (string, error) {
+		apiKey, _ := dbc.GetSetting(db.FanarttvAPIKey)
+		if apiKey == "" {
+			return "", fmt.Errorf("not configured")
+		}
+
+		return apiKey, nil
+	}
+
 	listenbrainzClient := listenbrainz.NewClient(userAgent)
 	lastfmClient := lastfm.NewClient(userAgent, lastfmClientSettingsFunc)
 	mbClient := musicbrainz.NewClient(userAgent)
+	faClient := fanarttv.NewClient(fanarttvTokenFunc)
 
 	playlistStore, err := playlist.NewStore(*confPlaylistsPath)
 	if err != nil {
@@ -262,7 +273,7 @@ func main() {
 	sessDB.SessionOpts.HttpOnly = true
 	sessDB.SessionOpts.SameSite = http.SameSiteLaxMode
 
-	artistInfoCache := artistinfocache.New(dbc, lastfmClient, mbClient)
+	artistInfoCache := artistinfocache.New(dbc, lastfmClient, mbClient, faClient)
 	albumInfoCache := albuminfocache.New(dbc, lastfmClient, mbClient)
 
 	scrobblers := []scrobble.Scrobbler{lastfmClient, listenbrainzClient}
