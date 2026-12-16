@@ -35,7 +35,6 @@ type Client struct {
 }
 
 func NewClient(userAgent string) *Client {
-
 	return &Client{
 		BaseURL: BaseURL,
 		HTTPClient: &http.Client{

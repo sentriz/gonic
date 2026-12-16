@@ -56,7 +56,7 @@ func (t *retryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 				wait = min(d, maxWait)
 			}
 			// Drain (bounded) then close so the connection stays reusable.
-			io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
+			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
 			resp.Body.Close()
 		}
 		if err := sleep(ctx, wait); err != nil {

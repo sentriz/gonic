@@ -115,6 +115,5 @@ func (c *Client) FetchArtistImage(ctx context.Context, artistID string) (string,
 		return resp.Artistthumb[0].URL, nil
 	default:
 		return "", nil
-
 	}
 }

@@ -212,7 +212,7 @@ const (
 	LastFMSecret   SettingKey = "lastfm_secret"
 	LastFMLanguage SettingKey = "lastfm_language"
 	LastScanTime   SettingKey = "last_scan_time"
-	FanarttvAPIKey SettingKey = "fanart_tv_api_key"
+	FanarttvAPIKey SettingKey = "fanart_tv_api_key" //nolint:gosec
 )
 
 func (db *DB) GetSetting(key SettingKey) (string, error) {
