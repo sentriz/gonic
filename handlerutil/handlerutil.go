@@ -6,7 +6,10 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
+
+	"go.senan.xyz/gonic/fileutil"
 )
 
 type Middleware func(http.Handler) http.Handler
@@ -30,10 +33,11 @@ func TrimPathSuffix(suffix string) Middleware {
 }
 
 func Log(next http.Handler) http.Handler {
+	color := fileutil.IsTerminal(log.Writer())
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		sw := &statusWriter{ResponseWriter: w}
 		next.ServeHTTP(sw, r)
-		log.Printf("response %s %s %v", statusToBlock(sw.status), r.Method, redactedURL(r.URL))
+		log.Printf("response %s %s %v", statusToBlock(sw.status, color), r.Method, redactedURL(r.URL))
 	})
 }
 
@@ -116,7 +120,11 @@ func (w *statusWriter) Unwrap() http.ResponseWriter {
 	return w.ResponseWriter
 }
 
-func statusToBlock(code int) string {
+func statusToBlock(code int, color bool) string {
+	if !color {
+		return strconv.Itoa(code)
+	}
+
 	var bg int
 	switch {
 	case code >= 500:
