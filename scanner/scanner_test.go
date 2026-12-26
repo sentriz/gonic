@@ -1314,3 +1314,63 @@ func TestCreatedAtMatchesFileTime(t *testing.T) {
 		require.True(t, album.CreatedAt.Before(beforeScan), "album.CreatedAt %v should predate scan start %v (it should be the file's birth/mod time, not the scan time)", album.CreatedAt, beforeScan)
 	})
 }
+
+// TestTrackAlbumTag checks the scanner stores each file's own album tag, so a
+// folder holding tracks from several albums keeps them apart. A file with no
+// album tag of its own must stay empty, so clients fall back to the folder.
+func TestTrackAlbumTag(t *testing.T) {
+	t.Parallel()
+	m := mockfs.New(t)
+
+	setAlbum := func(path, album string) {
+		m.SetTrack(path, func(tags *mockfs.TagInfo) {
+			normtag.Set(tags.Tags, normtag.Artist, "artist")
+			normtag.Set(tags.Tags, normtag.AlbumArtist, "artist")
+			normtag.Set(tags.Tags, normtag.Title, filepath.Base(path))
+			if album != "" {
+				normtag.Set(tags.Tags, normtag.Album, album)
+			}
+		})
+	}
+	setAlbum("artist-0/album-0/track-0.flac", "Folder Album A")
+	setAlbum("artist-0/album-0/track-1.flac", "Single B")
+	setAlbum("artist-0/album-0/track-2.flac", "")
+
+	m.ScanAndClean()
+
+	trackAlbums := func() map[string]string {
+		var tracks []*db.Track
+		assert.NoError(t, m.DB().Where("filename IN (?)", []string{"track-0.flac", "track-1.flac", "track-2.flac"}).Find(&tracks).Error)
+		require.Len(t, tracks, 3)
+		ret := make(map[string]string, len(tracks))
+		for _, tr := range tracks {
+			ret[tr.Filename] = tr.TagAlbum
+		}
+		return ret
+	}
+	assert.Equal(t, map[string]string{
+		"track-0.flac": "Folder Album A",
+		"track-1.flac": "Single B",
+		"track-2.flac": "",
+	}, trackAlbums())
+
+	setAlbum("artist-0/album-0/track-1.flac", "Single B (Deluxe)")
+	m.ScanAndClean()
+
+	assert.Equal(t, map[string]string{
+		"track-0.flac": "Folder Album A",
+		"track-1.flac": "Single B (Deluxe)",
+		"track-2.flac": "",
+	}, trackAlbums())
+
+	m.SetTrack("artist-0/album-0/track-1.flac", func(tags *mockfs.TagInfo) {
+		delete(tags.Tags, normtag.Album)
+	})
+	m.ScanAndClean()
+
+	assert.Equal(t, map[string]string{
+		"track-0.flac": "Folder Album A",
+		"track-1.flac": "",
+		"track-2.flac": "",
+	}, trackAlbums())
+}

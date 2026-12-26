@@ -11,6 +11,7 @@ import (
 
 	"go.senan.xyz/gonic/db"
 	"go.senan.xyz/gonic/scanner"
+	"go.senan.xyz/gonic/scrobble"
 	"go.senan.xyz/gonic/server/ctrlsubsonic/spec"
 )
 
@@ -161,4 +162,34 @@ func TestScrobbleNowPlayingNotCounted(t *testing.T) {
 	require.NoError(t, f.dbc.Where("user_id=? AND track_id=?", f.alt.ID, f.trackVA0.ID).First(&play).Error)
 	require.Equal(t, 1.0, play.Count)
 	require.Equal(t, f.trackVA0.Length, play.Length)
+}
+
+type recordingScrobbler struct {
+	tracks []scrobble.Track
+}
+
+func (r *recordingScrobbler) IsUserAuthenticated(db.User) bool { return true }
+
+func (r *recordingScrobbler) Scrobble(_ db.User, track scrobble.Track, _ time.Time, _ bool) error {
+	r.tracks = append(r.tracks, track)
+	return nil
+}
+
+func TestScrobbleUsesTrackAlbumTag(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+
+	scrobbler := &recordingScrobbler{}
+	f.contr.scrobblers = []scrobble.Scrobbler{scrobbler}
+
+	require.NoError(t, f.dbc.Model(&db.Track{}).
+		Where("id=?", f.trackVA0.ID).
+		Update("tag_album", "Comp Track Album").Error)
+
+	f.query(t, f.contr.ServeScrobble, f.alt, url.Values{
+		"id": {f.trackVA0.SID().String()},
+	})
+
+	require.Len(t, scrobbler.tracks, 1)
+	require.Equal(t, "Comp Track Album", scrobbler.tracks[0].Album)
 }
