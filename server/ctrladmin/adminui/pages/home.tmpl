@@ -160,7 +160,7 @@
 {{ component "block" (props .
     "Icon" "brain"
     "Name" "listenbrainz"
-    "Desc" "scrobble to listenbrainz and compatible sites on a per user basis"
+    "Desc" "scrobble to listenbrainz, sonosphere, or another compatible site on a per user basis"
 ) }}
     <div class="grid grid-cols-[1fr_1fr_auto] gap-2 items-center justify-items-end">
     {{ if .User.ListenBrainzToken }}
@@ -171,10 +171,15 @@
     {{ else }}
         <p class="text-gray-500 col-span-full">current status <span class="font-bold text-red-400">unlinked</span></p>
         <form class="contents" action="{{ path "/admin/link_listenbrainz_do" }}" method="post">
-        <input type="text" name="url" placeholder="server addr" value="{{ or .User.ListenBrainzURL .DefaultListenBrainzURL }}">
+        <input type="text" name="url" placeholder="server addr" list="listenbrainz-servers" value="{{ or .User.ListenBrainzURL .DefaultListenBrainzURL }}">
+        <datalist id="listenbrainz-servers">
+            <option value="{{ .DefaultListenBrainzURL }}">ListenBrainz</option>
+            <option value="https://sonosphere.fm">Sonosphere</option>
+        </datalist>
         <input type="text" name="token" placeholder="api key" value="{{ .User.ListenBrainzToken }}">
         <input type="submit" value="update">
         </form>
+        <p class="text-gray-500 col-span-full">for sonosphere, create a listen token in <a class="underline" href="https://sonosphere.fm/settings/applications">settings → applications</a></p>
     {{ end }}
     </div>
 {{ end }}

@@ -18,6 +18,7 @@
 - multiple users, each with their own transcoding preferences, playlists, top tracks, top artists, etc.
 - [last.fm](https://www.last.fm/) scrobbling
 - [listenbrainz](https://listenbrainz.org/) scrobbling (thank you [spezifisch](https://github.com/spezifisch), [lxea](https://github.com/lxea))
+- [sonosphere](https://sonosphere.fm/) scrobbling through the listenbrainz-compatible API ([setup](#sonosphere-scrobbling))
 - artist similarities and biographies from the last.fm api
 - support for multi valued tags like albumartists and genres ([see more](#multi-valued-tags-v016))
 - a web interface for configuration (set up last.fm, manage users, start scans, etc.)
@@ -25,6 +26,13 @@
 - written in [go](https://golang.org/), so lightweight and suitable for a raspberry pi, etc. (see ARM images below)
 - newer salt and token auth
 - tested on [airsonic-refix](https://github.com/tamland/airsonic-refix), [amperfy](https://github.com/BLeeEZ/amperfy), [symfonium](https://symfonium.app), [dsub](https://f-droid.org/en/packages/github.daneren2005.dsub/), [jamstash](https://github.com/sqrlmstr5000/Jamstash), [music-assistant](https://www.music-assistant.io/), [subsonic.el](https://git.sr.ht/~amk/subsonic.el), [sublime music](https://github.com/sublime-music/sublime-music), [soundwaves](https://apps.apple.com/us/app/soundwaves/id736139596), [stmp](https://github.com/wildeyedskies/stmp), [termsonic](https://git.sixfoisneuf.fr/termsonic/), [tempus](https://github.com/eddyizm/tempus/), [strawberry](https://www.strawberrymusicplayer.org/), [rufin](https://github.com/rufin-app/rufin), and [ultrasonic](https://gitlab.com/ultrasonic/ultrasonic)
+
+## sonosphere scrobbling
+
+Create a listen token in [sonosphere settings → applications](https://sonosphere.fm/settings/applications).
+In gonic's web interface, open **listenbrainz**, choose `https://sonosphere.fm` as the server address,
+paste the listen token into **api key**, and click **update**. This sets the listenbrainz-compatible
+destination for your gonic user. If one is already linked, unlink it before switching.
 
 ## installation
 
