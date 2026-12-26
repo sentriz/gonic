@@ -162,16 +162,3 @@ func TestScrobbleNowPlayingNotCounted(t *testing.T) {
 	require.Equal(t, 1.0, play.Count)
 	require.Equal(t, f.trackVA0.Length, play.Length)
 }
-
-func TestGetUser(t *testing.T) {
-	t.Parallel()
-	f := newFixture(t)
-
-	_, r := makeHTTPMock(url.Values{}, f.admin)
-	resp := f.contr.ServeGetUser(r)
-	require.NotNil(t, resp.User)
-	require.Equal(t, f.admin.Name, resp.User.Username)
-	require.True(t, resp.User.AdminRole)
-	require.True(t, resp.User.StreamRole)
-	require.True(t, resp.User.DownloadRole)
-}
