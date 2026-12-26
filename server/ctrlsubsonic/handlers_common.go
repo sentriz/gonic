@@ -260,8 +260,15 @@ func (c *Controller) ServeGetPlayQueue(r *http.Request) *spec.Response {
 }
 
 func (c *Controller) ServeSavePlayQueue(r *http.Request) *spec.Response {
-	params := r.Context().Value(CtxParams).(params.Params)
-	tracks, err := params.GetIDList("id")
+	p := r.Context().Value(CtxParams).(params.Params)
+	user := r.Context().Value(CtxUser).(*db.User)
+	tracks, err := p.GetIDList("id")
+	if errors.Is(err, params.ErrNoValues) {
+		if err := c.dbc.Where("user_id=?", user.ID).Delete(&db.PlayQueue{}).Error; err != nil {
+			return spec.NewError(0, "error clearing play queue: %v", err)
+		}
+		return spec.NewResponse()
+	}
 	if err != nil {
 		return spec.NewError(10, "please provide some `id` parameters")
 	}
@@ -274,15 +281,14 @@ func (c *Controller) ServeSavePlayQueue(r *http.Request) *spec.Response {
 	if len(trackIDs) == 0 {
 		return spec.NewError(10, "no track ids provided")
 	}
-	user := r.Context().Value(CtxUser).(*db.User)
 	var queue db.PlayQueue
 	if err := c.dbc.Where("user_id=?", user.ID).First(&queue).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		return spec.NewError(0, "error finding play queue: %v", err)
 	}
 	queue.UserID = user.ID
-	queue.Current = params.GetOrID("current", specid.ID{}).String()
-	queue.Position = params.GetOrInt("position", 0)
-	queue.ChangedBy = params.GetOr("c", "") // must exist, middleware checks
+	queue.Current = p.GetOrID("current", specid.ID{}).String()
+	queue.Position = p.GetOrInt("position", 0)
+	queue.ChangedBy = p.GetOr("c", "") // must exist, middleware checks
 	queue.SetItems(trackIDs)
 	if err := c.dbc.Save(&queue).Error; err != nil {
 		return spec.NewError(0, "error saving play queue: %v", err)
