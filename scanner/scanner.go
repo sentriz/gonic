@@ -89,6 +89,7 @@ func (s *Scanner) ScanAndClean(opts ScanOptions) (*State, error) {
 
 	log.Println("starting scan")
 	defer func() {
+		st.albumStack = nil
 		log.Printf("finished scan in %s, +%d/%d tracks (%d err)\n",
 			durSince(start), st.SeenTracksNew(), st.SeenTracks(), len(st.errs))
 	}()
@@ -278,6 +279,7 @@ func (s *Scanner) scanCallback(st *State, absPath string, d fs.DirEntry, err err
 	return nil
 }
 
+//nolint:gocyclo
 func (s *Scanner) scanDir(st *State, absPath string) error {
 	musicDir, relPath := musicDirRelative(s.musicDirs, absPath)
 	if musicDir == absPath {
@@ -316,10 +318,24 @@ func (s *Scanner) scanDir(st *State, absPath string) error {
 		}
 	}
 
-	pdir, pbasename := filepath.Split(filepath.Dir(relPath))
+	parentPath := filepath.Dir(relPath)
 	var parent db.Album
-	if err := s.db.Where("root_dir=? AND left_path=? AND right_path=?", musicDir, pdir, pbasename).Attrs(db.Album{RootDir: musicDir, LeftPath: pdir, RightPath: pbasename}).FirstOrCreate(&parent).Error; err != nil {
-		return fmt.Errorf("first or create parent: %w", err)
+	for len(st.albumStack) > 0 {
+		i := len(st.albumStack) - 1
+		cached := st.albumStack[i]
+		if cached.musicDir == musicDir && cached.relPath == parentPath {
+			parent.ID = cached.id
+			break
+		}
+		st.albumStack[i] = scannedAlbum{}
+		st.albumStack = st.albumStack[:i]
+	}
+	if parent.ID == 0 {
+		pdir, pbasename := filepath.Split(parentPath)
+		if err := s.db.Where("root_dir=? AND left_path=? AND right_path=?", musicDir, pdir, pbasename).Attrs(db.Album{RootDir: musicDir, LeftPath: pdir, RightPath: pbasename}).FirstOrCreate(&parent).Error; err != nil {
+			return fmt.Errorf("first or create parent: %w", err)
+		}
+		st.albumStack = append(st.albumStack, scannedAlbum{musicDir: musicDir, relPath: parentPath, id: parent.ID})
 	}
 
 	st.seenAlbums[parent.ID] = struct{}{}
@@ -331,6 +347,7 @@ func (s *Scanner) scanDir(st *State, absPath string) error {
 	}
 
 	st.seenAlbums[album.ID] = struct{}{}
+	st.albumStack = append(st.albumStack, scannedAlbum{musicDir: musicDir, relPath: relPath, id: album.ID})
 
 	if len(trackPaths) == 0 {
 		return nil
@@ -1118,6 +1135,12 @@ func durSince(t time.Time) time.Duration {
 	return time.Since(t).Truncate(10 * time.Microsecond)
 }
 
+type scannedAlbum struct {
+	musicDir string
+	relPath  string
+	id       int
+}
+
 type State struct {
 	errs   []error
 	isFull bool
@@ -1125,6 +1148,9 @@ type State struct {
 	seenTracks    map[int]struct{}
 	seenAlbums    map[int]struct{}
 	seenTracksNew int
+
+	// Retain only the current ancestor chain, not every album in the library.
+	albumStack []scannedAlbum
 
 	tracksMissing    []int64
 	albumsMissing    []int64

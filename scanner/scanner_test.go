@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -114,6 +115,54 @@ func TestParentID(t *testing.T) {
 	assert.NoError(t, m.DB().Find(&album, "left_path=? AND right_path=?", "artist-0/", "album-0").Error) // album has parent ID
 	assert.NoError(t, m.DB().Find(&parent, "right_path=?", "artist-0").Error)                            // album has parent ID
 	assert.Equal(t, parent.ID, album.ParentID)                                                           // album has parent ID
+}
+
+func TestScanParentLookups(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		dirs []string
+		deep bool
+	}{
+		{name: "siblings", dirs: []string{""}},
+		{name: "nested-multiple-roots", dirs: []string{"music-1", "music-2"}, deep: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			m := mockfs.NewWithDirs(t, tc.dirs)
+			for _, dir := range tc.dirs {
+				for i := range 32 {
+					path := fmt.Sprintf("album-%02d", i)
+					if tc.deep {
+						path = filepath.Join(fmt.Sprintf("artist-%d", i/8), path, "disc-1")
+					}
+					m.SetTrack(filepath.Join(dir, path, "track.flac"), func(info *mockfs.TagInfo) {})
+				}
+			}
+
+			var queries strings.Builder
+			m.DB().SetLogger(log.New(&queries, "", 0))
+			m.DB().LogMode(true)
+			for range 2 {
+				queries.Reset()
+				st := m.ScanAndClean()
+				assert.Equal(t, st.SeenAlbums(), strings.Count(queries.String(), `SELECT * FROM "albums"`))
+
+				var albums []db.Album
+				require.NoError(t, m.DB().Find(&albums).Error)
+				ids := make(map[string]int, len(albums))
+				for _, album := range albums {
+					ids[filepath.Join(album.RootDir, album.LeftPath, album.RightPath)] = album.ID
+				}
+				for _, album := range albums {
+					if album.ParentID != 0 {
+						path := filepath.Join(album.RootDir, album.LeftPath, album.RightPath)
+						assert.Equal(t, ids[filepath.Dir(path)], album.ParentID, path)
+					}
+				}
+			}
+		})
+	}
 }
 
 func TestUpdatedCover(t *testing.T) {
