@@ -99,8 +99,11 @@ func New(dbc *db.DB, scannr *scanner.Scanner, scanNonAdmin bool, musicPaths []Mu
 		resolveProxyPath: resolveProxyPath,
 	}
 
-	chain := handlerutil.Chain(
+	chainPublic := handlerutil.Chain(
 		withParams,
+	)
+	chain := handlerutil.Chain(
+		chainPublic,
 		withRequiredParams,
 		withUser(dbc),
 	)
@@ -109,9 +112,12 @@ func New(dbc *db.DB, scannr *scanner.Scanner, scanNonAdmin bool, musicPaths []Mu
 		slow,
 	)
 
+	// public
+	c.Handle("/getOpenSubsonicExtensions", chainPublic(resp(c.ServeGetOpenSubsonicExtensions)))
+
+	// common
 	c.Handle("/getLicense", chain(resp(c.ServeGetLicence)))
 	c.Handle("/ping", chain(resp(c.ServePing)))
-	c.Handle("/getOpenSubsonicExtensions", chain(resp(c.ServeGetOpenSubsonicExtensions)))
 
 	c.Handle("/getMusicFolders", chain(resp(c.ServeGetMusicFolders)))
 	c.Handle("/getScanStatus", chain(resp(c.ServeGetScanStatus)))
