@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	_ "go.senan.xyz/gonic/deps"
+	"go.senan.xyz/gonic/deps"
 
 	"go.senan.xyz/gonic/db"
 	"go.senan.xyz/gonic/mockfs"
@@ -250,6 +250,145 @@ func TestUpdatedAlbumGenre(t *testing.T) {
 	var updated db.Album
 	assert.NoError(t, m.DB().Preload("Genres").Where("left_path=? AND right_path=?", "artist-0/", "album-0").Find(&updated).Error)
 	assert.Equal(t, []string{"gen-a-upd", "gen-b-upd"}, genreStrings(updated))
+}
+
+func TestParseTagMappings(t *testing.T) {
+	t.Parallel()
+
+	mappings, err := scanner.ParseTagMappings("VERSION=albumversion, version=MUSICBRAINZ_ALBUMCOMMENT")
+	assert.NoError(t, err)
+	assert.Equal(t, []scanner.TagMapping{
+		{Field: "version", Raws: []string{"albumversion"}},
+		{Field: "version", Raws: []string{"MUSICBRAINZ_ALBUMCOMMENT"}},
+	}, mappings)
+
+	mappings, err = scanner.ParseTagMappings("")
+	assert.NoError(t, err)
+	assert.Empty(t, mappings)
+
+	_, err = scanner.ParseTagMappings("version")
+	assert.Error(t, err)
+	_, err = scanner.ParseTagMappings("=albumversion")
+	assert.Error(t, err)
+	_, err = scanner.ParseTagMappings("version=")
+	assert.Error(t, err)
+}
+
+func TestValidateTagMappings(t *testing.T) {
+	t.Parallel()
+
+	assert.NoError(t, scanner.ValidateTagMappings([]scanner.TagMapping{
+		{Field: "version", Raws: []string{"albumversion"}},
+	}))
+
+	err := scanner.ValidateTagMappings([]scanner.TagMapping{
+		{Field: "release_type", Raws: []string{"RELEASETYPE"}},
+	})
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "version")
+}
+
+func TestTagMappingEndToEnd(t *testing.T) {
+	t.Parallel()
+
+	scanVersion := func(t *testing.T, mappings []scanner.TagMapping, path string, cb func(*mockfs.TagInfo)) string {
+		t.Helper()
+		m := mockfs.NewWithTagMappings(t, mappings)
+		m.SetTrack(path, cb)
+		m.ScanAndClean()
+		var album db.Album
+		assert.NoError(t, m.DB().Where("right_path=?", filepath.Base(filepath.Dir(path))).Find(&album).Error)
+		return album.TagVersion
+	}
+
+	setBasic := func(info *mockfs.TagInfo, album, artist, title string) {
+		normtag.Set(info.Tags, normtag.Album, album)
+		normtag.Set(info.Tags, normtag.AlbumArtist, artist)
+		normtag.Set(info.Tags, normtag.Title, title)
+	}
+
+	versionMapping := scanner.TagMapping{Field: "version", Raws: []string{"ALBUMVERSION"}}
+
+	t.Run("user tag overlays default", func(t *testing.T) {
+		t.Parallel()
+		// the mock default fixture carries MusicBrainzAlbumComment "Deluxe Edition"
+		assert.Equal(t, "Remastered 2019", scanVersion(t, []scanner.TagMapping{versionMapping}, "artist-a/album-a/track-a.flac", func(info *mockfs.TagInfo) {
+			setBasic(info, "album-a", "artist-a", "track-a")
+			normtag.Set(info.Tags, "ALBUMVERSION", "Remastered 2019")
+		}))
+	})
+
+	t.Run("user tag absent falls back to default", func(t *testing.T) {
+		t.Parallel()
+		assert.Equal(t, "Deluxe Edition", scanVersion(t, []scanner.TagMapping{versionMapping}, "artist-b/album-b/track-b.flac", func(info *mockfs.TagInfo) {
+			setBasic(info, "album-b", "artist-b", "track-b")
+		}))
+	})
+
+	t.Run("raw tag matched case-insensitively", func(t *testing.T) {
+		t.Parallel()
+		assert.Equal(t, "Case Mapped", scanVersion(t, []scanner.TagMapping{
+			{Field: "version", Raws: []string{"albumversion"}},
+		}, "artist-c/album-c/track-c.flac", func(info *mockfs.TagInfo) {
+			setBasic(info, "album-c", "artist-c", "track-c")
+			normtag.Set(info.Tags, "ALBUMVERSION", "Case Mapped")
+		}))
+	})
+
+	t.Run("first-listed raw wins", func(t *testing.T) {
+		t.Parallel()
+		assert.Equal(t, "first", scanVersion(t, []scanner.TagMapping{
+			{Field: "version", Raws: []string{"FIRST_TAG"}},
+			{Field: "version", Raws: []string{"SECOND_TAG"}},
+		}, "artist-d/album-d/track-d.flac", func(info *mockfs.TagInfo) {
+			setBasic(info, "album-d", "artist-d", "track-d")
+			normtag.Set(info.Tags, "FIRST_TAG", "first")
+			normtag.Set(info.Tags, "SECOND_TAG", "second")
+		}))
+	})
+}
+
+func TestTagMappingPendingLifecycle(t *testing.T) {
+	t.Parallel()
+
+	dbc, err := db.NewMock(deps.DBDriverOptions())
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		assert.NoError(t, dbc.Close())
+	})
+
+	mappings := []scanner.TagMapping{{Field: "version", Raws: []string{"ALBUMVERSION"}}}
+
+	s := scanner.New(nil, dbc, nil, nil, "", false, nil, mappings, false)
+	_, err = s.ScanAndClean(scanner.ScanOptions{})
+	require.NoError(t, err)
+	assert.True(t, s.TagMappingsPending(), "changed mappings should await a full scan")
+
+	_, err = s.ScanAndClean(scanner.ScanOptions{IsFull: true})
+	require.NoError(t, err)
+	assert.False(t, s.TagMappingsPending(), "full scan should apply the mappings")
+
+	stored, err := dbc.GetSetting(db.TagMappings)
+	require.NoError(t, err)
+	assert.Equal(t, "version=ALBUMVERSION", stored)
+
+	again := scanner.New(nil, dbc, nil, nil, "", false, nil, mappings, false)
+	_, err = again.ScanAndClean(scanner.ScanOptions{})
+	require.NoError(t, err)
+	assert.False(t, again.TagMappingsPending(), "unchanged mappings should not re-prompt")
+
+	autoDBC, err := db.NewMock(deps.DBDriverOptions())
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		assert.NoError(t, autoDBC.Close())
+	})
+	auto := scanner.New(nil, autoDBC, nil, nil, "", false, nil, mappings, true)
+	_, err = auto.ScanAndClean(scanner.ScanOptions{})
+	require.NoError(t, err)
+	assert.False(t, auto.TagMappingsPending(), "auto scan should apply changed mappings immediately")
+	storedAuto, err := autoDBC.GetSetting(db.TagMappings)
+	require.NoError(t, err)
+	assert.Equal(t, "version=ALBUMVERSION", storedAuto)
 }
 
 func genreStrings(album db.Album) []string {

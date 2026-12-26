@@ -45,10 +45,101 @@ type Scanner struct {
 	excludePattern     *regexp.Regexp
 	scanEmbeddedCover  bool
 	genreTree          map[string][]string
+	tagMappings        []TagMapping
+	tagMappingsChecked bool
+	tagMappingsPending bool
+	scanOnTagMapping   bool
+	fieldSources       []fieldSource
 	scanning           *int32
 }
 
-func New(musicDirs []string, db *db.DB, multiValueSettings map[*tags.Spec]tags.MultiValueSetting, tagReader tags.Reader, excludePattern string, scanEmbeddedCover bool, genreTree map[string][]string) *Scanner {
+// TagMapping maps an OpenSubsonic response field to a raw tag name the field
+// should be sourced from, e.g. Field "version" with Raws ["albumversion"].
+type TagMapping struct {
+	Field string
+	Raws  []string
+}
+
+// fieldSource describes how gonic sources an OpenSubsonic response field:
+// Target is the internal canonical tag the scanner reads, Defaults are the raw
+// tags backing the field out of the box. User configured raw tags are overlaid
+// on top of the defaults, in order of precedence.
+type fieldSource struct {
+	Field    string
+	Target   string
+	Defaults []string
+}
+
+func fieldSources() []fieldSource {
+	return []fieldSource{
+		{
+			Field:    "version",
+			Target:   normtag.MusicBrainzAlbumComment,
+			Defaults: []string{normtag.MusicBrainzAlbumComment},
+		},
+	}
+}
+
+func ParseTagMappings(value string) ([]TagMapping, error) {
+	var mappings []TagMapping
+	for _, pair := range strings.Split(value, ",") {
+		pair = strings.TrimSpace(pair)
+		if pair == "" {
+			continue
+		}
+		field, raw, ok := strings.Cut(pair, "=")
+		field, raw = strings.ToLower(strings.TrimSpace(field)), strings.TrimSpace(raw)
+		if !ok || field == "" || raw == "" {
+			return nil, fmt.Errorf("invalid tag mapping %q: expected FIELD=RAW, e.g. version=albumversion", pair)
+		}
+		mappings = append(mappings, TagMapping{Field: field, Raws: []string{raw}})
+	}
+	return mappings, nil
+}
+
+// ValidateTagMappings checks every mapped field is one gonic knows how to source.
+func ValidateTagMappings(mappings []TagMapping) error {
+	known := make([]string, 0, len(fieldSources()))
+	for _, fs := range fieldSources() {
+		known = append(known, fs.Field)
+	}
+	for _, m := range mappings {
+		found := false
+		for _, k := range known {
+			if m.Field == k {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return fmt.Errorf("unknown tag mapping field %q: known fields are %s", m.Field, strings.Join(known, ", "))
+		}
+	}
+	return nil
+}
+
+func (s *Scanner) applyTagMappings(trags tags.Tags, mappings []TagMapping) {
+	for _, fs := range s.fieldSources {
+		var candidates []string
+		for _, m := range mappings {
+			if m.Field == fs.Field {
+				candidates = append(candidates, m.Raws...)
+			}
+		}
+		if len(candidates) == 0 {
+			continue
+		}
+		candidates = append(candidates, fs.Defaults...)
+		for _, raw := range candidates {
+			if values := normtag.Values(trags, raw); len(values) > 0 {
+				normtag.Set(trags, fs.Target, values...)
+				break
+			}
+		}
+	}
+}
+
+func New(musicDirs []string, db *db.DB, multiValueSettings map[*tags.Spec]tags.MultiValueSetting, tagReader tags.Reader, excludePattern string, scanEmbeddedCover bool, genreTree map[string][]string, tagMappings []TagMapping, scanOnTagMapping bool) *Scanner {
 	var excludePatternRegExp *regexp.Regexp
 	if excludePattern != "" {
 		excludePatternRegExp = regexp.MustCompile(excludePattern)
@@ -62,8 +153,57 @@ func New(musicDirs []string, db *db.DB, multiValueSettings map[*tags.Spec]tags.M
 		excludePattern:     excludePatternRegExp,
 		scanEmbeddedCover:  scanEmbeddedCover,
 		genreTree:          genreTree,
+		tagMappings:        tagMappings,
+		scanOnTagMapping:   scanOnTagMapping,
+		fieldSources:       fieldSources(),
 		scanning:           new(int32),
 	}
+}
+
+// applyTagMappingConfig detects configured tag mappings that changed since
+// the last applied mapping. Cached values derived from tags are only
+// recomputed for files gonic reprocesses, so a changed mapping leaves
+// existing library metadata stale: either flag it for the admin UI to prompt
+// about, or - when scan-on-tag-mapping is enabled - run a full scan to apply
+// it immediately.
+func (s *Scanner) applyTagMappingConfig(opts ScanOptions) ScanOptions {
+	if s.tagMappingsChecked || s.db == nil {
+		return opts
+	}
+	s.tagMappingsChecked = true
+
+	current := s.tagMappingsString()
+	stored, err := s.db.GetSetting(db.TagMappings)
+	if err != nil {
+		log.Printf("error reading tag-mappings setting: %v", err)
+		return opts
+	}
+	if stored == current {
+		return opts
+	}
+
+	s.tagMappingsPending = true
+	if s.scanOnTagMapping {
+		log.Println("tag mappings changed, running full scan to apply them")
+		opts.IsFull = true
+	} else {
+		log.Println("tag mappings changed; run a full scan in the admin UI to apply them to existing library metadata")
+	}
+	return opts
+}
+
+func (s *Scanner) tagMappingsString() string {
+	parts := make([]string, 0, len(s.tagMappings))
+	for _, m := range s.tagMappings {
+		parts = append(parts, m.Field+"="+strings.Join(m.Raws, ","))
+	}
+	return strings.Join(parts, ",")
+}
+
+// TagMappingsPending reports whether configured tag mappings are awaiting a
+// full scan to be applied to the existing library metadata.
+func (s *Scanner) TagMappingsPending() bool {
+	return s.tagMappingsPending
 }
 
 func (s *Scanner) IsScanning() bool    { return atomic.LoadInt32(s.scanning) == 1 }
@@ -79,6 +219,8 @@ func (s *Scanner) ScanAndClean(opts ScanOptions) (*State, error) {
 		return nil, ErrAlreadyScanning
 	}
 	defer s.StopScanning()
+
+	opts = s.applyTagMappingConfig(opts)
 
 	start := time.Now()
 	st := &State{
@@ -123,6 +265,14 @@ func (s *Scanner) ScanAndClean(opts ScanOptions) (*State, error) {
 
 	if err := s.db.SetSetting(db.LastScanTime, strconv.FormatInt(time.Now().Unix(), 10)); err != nil {
 		return nil, fmt.Errorf("set scan time: %w", err)
+	}
+
+	if st.isFull && s.tagMappingsPending {
+		s.tagMappingsPending = false
+		if err := s.db.SetSetting(db.TagMappings, s.tagMappingsString()); err != nil {
+			log.Printf("error saving tag-mappings setting: %v", err)
+		}
+		log.Println("tag mappings applied")
 	}
 
 	return st, errors.Join(st.errs...)
@@ -401,6 +551,7 @@ func (s *Scanner) scanDir(st *State, absPath string) error {
 			numUnreadable++
 			continue
 		}
+		s.applyTagMappings(trags, s.tagMappings)
 		tagData = append(tagData, trackTagData{trackUpdate: t, first: t.i == numUnreadable, trprops: trprops, trags: trags})
 	}
 

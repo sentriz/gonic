@@ -67,6 +67,7 @@ func (c *Controller) ServeHome(r *http.Request) *Response {
 	}
 
 	data.IsScanning = c.scanner.IsScanning()
+	data.TagMappingsPending = c.scanner.TagMappingsPending()
 	tStr, err := c.dbc.GetSetting(db.LastScanTime)
 	if err != nil {
 		return &Response{code: 500, err: fmt.Sprintf("error getting last scan time: %v", err)}
