@@ -41,7 +41,8 @@ type Jukebox struct {
 	cmd  *exec.Cmd
 	conn *mpvipc.Connection
 
-	mu sync.RWMutex
+	// not a RWMutex, mpvipc can garble concurrent commands, even reads
+	mu sync.Mutex
 }
 
 func New() *Jukebox {
@@ -72,6 +73,25 @@ func (j *Jukebox) Start(ctx context.Context, sockPath string, mpvExtraArgs []str
 		return ErrMPVNeverStarted
 	}
 
+	if err := j.connect(sockPath); err != nil {
+		return err
+	}
+
+	var exitError *exec.ExitError
+	if err := j.cmd.Wait(); err != nil && !errors.As(err, &exitError) {
+		return fmt.Errorf("wait jukebox: %w", err)
+	}
+
+	if err := j.conn.Close(); err != nil {
+		return fmt.Errorf("close: %w", err)
+	}
+	j.conn.WaitUntilClosed()
+	return nil
+}
+
+func (j *Jukebox) connect(sockPath string) error {
+	defer lock(&j.mu)()
+
 	j.conn = mpvipc.NewConnection(sockPath)
 	if err := j.conn.Open(); err != nil {
 		return fmt.Errorf("open connection: %w", err)
@@ -88,21 +108,11 @@ func (j *Jukebox) Start(ctx context.Context, sockPath string, mpvExtraArgs []str
 	if _, err := j.conn.Call("observe_property", 0, "seekable"); err != nil {
 		return fmt.Errorf("observe property: %w", err)
 	}
-
-	var exitError *exec.ExitError
-	if err := j.cmd.Wait(); err != nil && !errors.As(err, &exitError) {
-		return fmt.Errorf("wait jukebox: %w", err)
-	}
-
-	if err := j.conn.Close(); err != nil {
-		return fmt.Errorf("close: %w", err)
-	}
-	j.conn.WaitUntilClosed()
 	return nil
 }
 
 func (j *Jukebox) GetPlaylist() ([]string, error) {
-	defer lockr(&j.mu)()
+	defer lock(&j.mu)()
 
 	var playlist mpvPlaylist
 	if err := getDecode(j.conn, &playlist, "playlist"); err != nil {
@@ -116,7 +126,7 @@ func (j *Jukebox) GetPlaylist() ([]string, error) {
 }
 
 func (j *Jukebox) SetPlaylist(items []string) error {
-	defer lock(&j.mu)()
+	defer lockSettle(&j.mu)()
 
 	var playlist mpvPlaylist
 	if err := getDecode(j.conn, &playlist, "playlist"); err != nil {
@@ -167,7 +177,7 @@ func (j *Jukebox) SetPlaylist(items []string) error {
 }
 
 func (j *Jukebox) AppendToPlaylist(items []string) error {
-	defer lock(&j.mu)()
+	defer lockSettle(&j.mu)()
 
 	tmp, cleanup, err := tmp()
 	if err != nil {
@@ -184,7 +194,7 @@ func (j *Jukebox) AppendToPlaylist(items []string) error {
 }
 
 func (j *Jukebox) RemovePlaylistIndex(i int) error {
-	defer lock(&j.mu)()
+	defer lockSettle(&j.mu)()
 
 	if _, err := j.conn.Call("playlist-remove", i); err != nil {
 		return fmt.Errorf("playlist remove: %w", err)
@@ -193,7 +203,7 @@ func (j *Jukebox) RemovePlaylistIndex(i int) error {
 }
 
 func (j *Jukebox) SkipToPlaylistIndex(i int, offsetSecs int) error {
-	defer lock(&j.mu)()
+	defer lockSettle(&j.mu)()
 
 	matchEventSeekable := func(e *mpvipc.Event) bool {
 		seekable, _ := e.Data.(bool)
@@ -231,7 +241,7 @@ func (j *Jukebox) SkipToPlaylistIndex(i int, offsetSecs int) error {
 }
 
 func (j *Jukebox) ClearPlaylist() error {
-	defer lock(&j.mu)()
+	defer lockSettle(&j.mu)()
 
 	if _, err := j.conn.Call("playlist-clear"); err != nil {
 		return fmt.Errorf("seek: %w", err)
@@ -240,7 +250,7 @@ func (j *Jukebox) ClearPlaylist() error {
 }
 
 func (j *Jukebox) Pause() error {
-	defer lock(&j.mu)()
+	defer lockSettle(&j.mu)()
 
 	if err := j.conn.Set("pause", true); err != nil {
 		return fmt.Errorf("pause: %w", err)
@@ -249,7 +259,7 @@ func (j *Jukebox) Pause() error {
 }
 
 func (j *Jukebox) Play() error {
-	defer lock(&j.mu)()
+	defer lockSettle(&j.mu)()
 
 	if err := j.conn.Set("pause", false); err != nil {
 		return fmt.Errorf("pause: %w", err)
@@ -258,7 +268,7 @@ func (j *Jukebox) Play() error {
 }
 
 func (j *Jukebox) SetVolumePct(v int) error {
-	defer lock(&j.mu)()
+	defer lockSettle(&j.mu)()
 
 	if err := j.conn.Set("volume", v); err != nil {
 		return fmt.Errorf("set volume: %w", err)
@@ -267,7 +277,7 @@ func (j *Jukebox) SetVolumePct(v int) error {
 }
 
 func (j *Jukebox) GetVolumePct() (float64, error) {
-	defer lockr(&j.mu)()
+	defer lock(&j.mu)()
 
 	var volume float64
 	if err := getDecode(j.conn, &volume, "volume"); err != nil {
@@ -286,7 +296,7 @@ type Status struct {
 }
 
 func (j *Jukebox) GetStatus() (*Status, error) {
-	defer lockr(&j.mu)()
+	defer lock(&j.mu)()
 
 	var status Status
 	var position, gain float64
@@ -388,7 +398,7 @@ func tmp() (*os.File, func(), error) {
 	return tmp, cleanup, nil
 }
 
-func lock(mu *sync.RWMutex) func() {
+func lockSettle(mu *sync.Mutex) func() {
 	mu.Lock()
 	return func() {
 		// let mpv "settle" since it seems to return from ipc calls before everything is sorted out
@@ -397,9 +407,9 @@ func lock(mu *sync.RWMutex) func() {
 	}
 }
 
-func lockr(mu *sync.RWMutex) func() {
-	mu.RLock()
-	return mu.RUnlock
+func lock(mu *sync.Mutex) func() {
+	mu.Lock()
+	return mu.Unlock
 }
 
 var mpvVersionExpr = regexp.MustCompile(`mpv\sv?(\d+)\.(\d+)\.(\d+)`)
