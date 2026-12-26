@@ -135,6 +135,8 @@ func (s *Scanner) ExecuteWatch(ctx context.Context) error {
 	}
 	defer watcher.Close()
 
+	events := queueEvents(watcher)
+
 	const batchInterval = 10 * time.Second
 	batchT := time.NewTimer(batchInterval)
 	batchT.Stop()
@@ -188,7 +190,7 @@ func (s *Scanner) ExecuteWatch(ctx context.Context) error {
 			s.StopScanning()
 			clear(batchSeen)
 
-		case event := <-watcher.Events:
+		case event := <-events:
 			if event.Op&(fsnotify.Remove) == fsnotify.Remove {
 				batchClean = true
 				batchT.Reset(batchInterval)
@@ -208,13 +210,41 @@ func (s *Scanner) ExecuteWatch(ctx context.Context) error {
 			}
 			batchT.Reset(batchInterval)
 
-		case err := <-watcher.Errors:
-			log.Printf("error from watcher: %v\n", err)
-
 		case <-ctx.Done():
 			return nil
 		}
 	}
+}
+
+// queueEvents keeps reading events while we scan, or watcher.Add can hang on windows. see fsnotify/fsnotify#502
+func queueEvents(watcher *fsnotify.Watcher) <-chan fsnotify.Event {
+	events := make(chan fsnotify.Event)
+	go func() {
+		var queue []fsnotify.Event
+		for {
+			var out chan<- fsnotify.Event
+			var next fsnotify.Event
+			if len(queue) > 0 {
+				out, next = events, queue[0]
+			}
+
+			select {
+			case event, ok := <-watcher.Events:
+				if !ok {
+					return
+				}
+				queue = append(queue, event)
+			case err, ok := <-watcher.Errors:
+				if !ok {
+					return
+				}
+				log.Printf("error from watcher: %v\n", err)
+			case out <- next:
+				queue = queue[1:]
+			}
+		}
+	}()
+	return events
 }
 
 func watchCallback(watcher *fsnotify.Watcher, absPath string, d fs.DirEntry, err error) error {
