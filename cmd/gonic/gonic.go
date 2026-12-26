@@ -86,6 +86,7 @@ func main() {
 
 	confExcludePattern := flag.String("exclude-pattern", "", "regex pattern to exclude files from scan (optional)")
 	confGenreTree := flag.String("genre-tree", "", "path to a tab-separated genre tree file for hierarchical genre browsing (optional)")
+	confVersionTag := flag.String("version-tag", "", "comma-separated list of tag names to read the album version from, in order of precedence; replaces the default MusicBrainz album comment source (optional)")
 
 	var confMultiValueGenre, confMultiValueArtist, confMultiValueAlbumArtist, confMultiValueISRC multiValueSetting
 	flag.Var(&confMultiValueGenre, "multi-value-genre", "setting for multi-valued genre scanning (optional)")
@@ -173,6 +174,17 @@ func main() {
 		log.Panicf("error migrating database: %v\n", err)
 	}
 
+	if stored, err := dbc.GetSetting(db.VersionTag); err != nil {
+		log.Panicf("error reading version-tag setting: %v\n", err)
+	} else if stored != *confVersionTag {
+		if err := dbc.Model(&db.Album{}).UpdateColumn("tag_version", nil).Error; err != nil {
+			log.Panicf("error clearing album versions: %v\n", err)
+		}
+		if err := dbc.SetSetting(db.VersionTag, *confVersionTag); err != nil {
+			log.Panicf("error saving version-tag setting: %v\n", err)
+		}
+	}
+
 	spec.Warm(dbc.DB)
 
 	var musicPaths []ctrlsubsonic.MusicPath
@@ -204,6 +216,13 @@ func main() {
 
 	tagReader := deps.TagReader
 
+	var versionTags []string
+	for _, tag := range strings.Split(*confVersionTag, ",") {
+		if tag = strings.TrimSpace(tag); tag != "" {
+			versionTags = append(versionTags, tag)
+		}
+	}
+
 	scannr := scanner.New(
 		ctrlsubsonic.MusicPaths(musicPaths),
 		dbc,
@@ -217,6 +236,7 @@ func main() {
 		*confExcludePattern,
 		*confScanEmbeddedCover,
 		genreTree,
+		versionTags,
 	)
 	userAgent := fmt.Sprintf("%s/%s", gonic.Name, gonic.Version)
 
