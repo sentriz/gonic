@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.senan.xyz/gonic/db"
+	"go.senan.xyz/gonic/fanarttv"
 	"go.senan.xyz/gonic/lastfm"
 	"go.senan.xyz/gonic/lastfm/mockclient"
 	"go.senan.xyz/gonic/mockfs"
@@ -44,8 +45,8 @@ func TestInfoCache(t *testing.T) {
 			return "", "", "", nil
 		},
 	)
-
-	cache := New(m.DB(), lastfmClient, nil)
+	ftv := fanarttv.NewClient(func(_ context.Context) (string, error) { return "", nil })
+	cache := New(m.DB(), lastfmClient, nil, ftv)
 	_, err := cache.GetOrLookup(context.Background(), artist.ID)
 	require.NoError(t, err)
 	_, err = cache.GetOrLookup(context.Background(), artist.ID)

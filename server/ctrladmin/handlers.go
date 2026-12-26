@@ -46,7 +46,11 @@ func (c *Controller) ServeHome(r *http.Request) *Response {
 		return &Response{code: 500, err: fmt.Sprintf("error getting lastfm api key: %v", err)}
 	}
 	data.DefaultListenBrainzURL = listenbrainz.BaseURL
-
+	// fanart.tv box
+	data.CurrentFanarttvAPIKey, err = c.dbc.GetSetting(db.FanarttvAPIKey)
+	if err != nil {
+		return &Response{code: 500, err: fmt.Sprintf("error getting fanart.tv api key: %v", err)}
+	}
 	// users box
 	allUsersQ := c.dbc.DB
 	if !user.IsAdmin {
@@ -173,6 +177,46 @@ func (c *Controller) ServeUnlinkListenBrainzDo(r *http.Request) *Response {
 	if err := c.dbc.Save(user).Error; err != nil {
 		return &Response{redirect: r.Referer(), flashW: []string{fmt.Sprintf("save user: %v", err)}}
 	}
+	return &Response{redirect: "/admin/home"}
+}
+
+func (c *Controller) ServeLinkFanarttvDo(r *http.Request) *Response {
+	token := r.FormValue("token")
+	if token == "" {
+		return &Response{
+			redirect: r.Referer(),
+			flashW:   []string{"please provide a token"},
+		}
+	}
+
+	if err := c.dbc.SetSetting(db.FanarttvAPIKey, token); err != nil {
+		return &Response{redirect: r.Referer(), flashW: []string{fmt.Sprintf("couldn't store fanart.tv api key: %v", err)}}
+	}
+
+	return &Response{redirect: "/admin/home"}
+}
+
+func (c *Controller) ServeUnlinkFanarttvDo(r *http.Request) *Response {
+	if err := c.dbc.SetSetting(db.FanarttvAPIKey, ""); err != nil {
+		return &Response{redirect: r.Referer(), flashW: []string{fmt.Sprintf("couldn't remove fanart.tv api key: %v", err)}}
+	}
+	return &Response{redirect: "/admin/home"}
+}
+
+func (c *Controller) ServeBustArtistCacheDo(r *http.Request) *Response {
+	tx := c.dbc.BeginTx(r.Context(), nil)
+	if tx.Error != nil {
+		return &Response{redirect: r.Referer(), flashW: []string{fmt.Sprintf("init transaction error: %v", tx.Error)}}
+	}
+	defer tx.Rollback()
+
+	tx.Where("1 = 1").Delete(&db.ArtistInfo{}) // drop all artist info, will be recreated
+
+	err := tx.Commit().Error
+	if err != nil {
+		return &Response{redirect: r.Referer(), flashW: []string{fmt.Sprintf("commit transaction error: %v", err)}}
+	}
+
 	return &Response{redirect: "/admin/home"}
 }
 

@@ -181,6 +181,29 @@
 
 {{ if .User.IsAdmin }}
 {{ component "block" (props .
+    "Icon" "brain"
+    "Name" "fanarttv"
+    "Desc" "fetch artist images from fanart.tv"
+) }}
+    <div class="grid grid-cols-[1fr_auto] gap-2 items-center justify-items-end">
+    {{ if .CurrentFanarttvAPIKey }}
+        <p class="text-gray-500 col-span-full">current status <span class="font-bold text-green-500">linked</span></p>
+        <form class="contents" action="{{ path "/admin/unlink_fanarttv_do" }}" method="post">
+            <input class="col-span-full" type="submit" value="unlink">
+        </form>
+    {{ else }}
+        <p class="text-gray-500 col-span-full">current status <span class="font-bold text-red-400">unlinked</span></p>
+        <form class="contents" action="{{ path "/admin/link_fanarttv_do" }}" method="post">
+        <input type="text" name="token" placeholder="api key" value="{{ .CurrentFanarttvAPIKey }}">
+        <input type="submit" value="update">
+        </form>
+    {{ end }}
+    </div>
+{{ end }}
+{{ end }}
+
+{{ if .User.IsAdmin }}
+{{ component "block" (props .
     "Icon" "rss"
     "Name" "podcasts"
     "Desc" "you can add podcasts rss feeds here"
@@ -236,6 +259,21 @@
     </div>
 {{ end }}
 {{ end }}
+
+{{ if .User.IsAdmin }}
+{{ component "block" (props .
+    "Icon" "folder-tree"
+    "Name" "re-create artist cache"
+    "Desc" "fetch artist descriptions, images from the configured services for more accurate data"
+) }}    
+    <div class="flex flex-col gap-2 items-end">
+        <form class="contents" action="{{ path "/admin/bust_artist_cache_do" }}" method="post">
+            <input type="submit" value="re-create">
+        </form>
+    </div>
+{{ end }}
+{{ end }}
+
 
 {{ end }}
 {{ end }}
