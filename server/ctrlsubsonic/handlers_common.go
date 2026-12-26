@@ -181,6 +181,7 @@ func (c *Controller) ServeGetUser(r *http.Request) *spec.Response {
 	sub.User = &spec.User{
 		Username:          user.Name,
 		AdminRole:         user.IsAdmin,
+		StreamRole:        true,
 		JukeboxRole:       c.jukebox != nil,
 		PodcastRole:       c.podcasts != nil,
 		DownloadRole:      true,
