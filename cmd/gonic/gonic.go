@@ -32,6 +32,7 @@ import (
 	"go.senan.xyz/gonic/cache"
 	"go.senan.xyz/gonic/db"
 	"go.senan.xyz/gonic/deps"
+	"go.senan.xyz/gonic/fileutil"
 	"go.senan.xyz/gonic/handlerutil"
 	"go.senan.xyz/gonic/infocache/albuminfocache"
 	"go.senan.xyz/gonic/infocache/artistinfocache"
@@ -112,6 +113,11 @@ func main() {
 	if *confShowVersion {
 		fmt.Printf("v%s\n", gonic.Version)
 		os.Exit(0)
+	}
+
+	if !fileutil.IsTerminal(log.Writer()) {
+		// Remove prefixes (date and time) from the log message when writing to syslog.
+		log.SetFlags(0)
 	}
 
 	if _, err := regexp.Compile(*confExcludePattern); err != nil {
