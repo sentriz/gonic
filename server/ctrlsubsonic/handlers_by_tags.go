@@ -353,8 +353,8 @@ func (c *Controller) ServeGetArtistInfoTwo(r *http.Request) *spec.Response {
 	}
 
 	coverID := artist.SID()
-	if info.ImageURL == "" && artist.CoverAlbumID != 0 {
-		coverID = &specid.ID{Type: specid.Album, Value: artist.CoverAlbumID}
+	if fallbackID := artist.GetCoverID(); info.ImageURL == "" && fallbackID != nil {
+		coverID = fallbackID
 	}
 
 	sub.ArtistInfoTwo.SmallImageURL = c.genArtistCoverURL(r, coverID, 64)

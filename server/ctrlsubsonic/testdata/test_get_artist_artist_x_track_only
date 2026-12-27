@@ -8,6 +8,7 @@
     "artist": {
       "id": "ar-20",
       "name": "artist-x",
+      "coverArt": "tr-11",
       "albumCount": 1,
       "musicBrainzId": "",
       "disambiguation": "",

@@ -29,6 +29,7 @@
             {
               "id": "ar-17",
               "name": "artist-b",
+              "coverArt": "tr-11",
               "albumCount": 3,
               "musicBrainzId": "",
               "disambiguation": "",

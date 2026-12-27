@@ -1,0 +1,18 @@
+{
+  "subsonic-response": {
+    "status": "ok",
+    "version": "1.16.1",
+    "type": "gonic",
+    "serverVersion": "",
+    "openSubsonic": true,
+    "artistInfo2": {
+      "biography": "",
+      "musicBrainzId": "",
+      "lastFmUrl": "",
+      "smallImageUrl": "http:///rest/getCoverArt?c=test\u0026f=json\u0026id=tr-11\u0026p=admin\u0026size=64\u0026u=admin\u0026v=1",
+      "mediumImageUrl": "http:///rest/getCoverArt?c=test\u0026f=json\u0026id=tr-11\u0026p=admin\u0026size=126\u0026u=admin\u0026v=1",
+      "largeImageUrl": "http:///rest/getCoverArt?c=test\u0026f=json\u0026id=tr-11\u0026p=admin\u0026size=256\u0026u=admin\u0026v=1",
+      "artistImageUrl": ""
+    }
+  }
+}

@@ -397,6 +397,11 @@ func newFixture(tb testing.TB) *fixture {
 		LastFMTopTracks:      "title-0;title-1",
 		UpdatedAt:            time.Now(),
 	}).Error)
+	// no image, so the cover falls back to an album's
+	require.NoError(tb, dbc.Save(&db.ArtistInfo{
+		ID:        f.artistX.ID,
+		UpdatedAt: time.Now(),
+	}).Error)
 	require.NoError(tb, dbc.Save(&db.AlbumInfo{
 		ID:            f.albumAA.ID,
 		LastFMNotes:   "an album that exists.",
