@@ -62,6 +62,7 @@ type Controller struct {
 	podcastsPath    string
 	cacheAudioPath  string
 	coverCache      *cache.DirCache
+	coverSource     CoverSource
 	jukebox         *jukebox.Jukebox
 	playlistStore   *playlist.Store
 	scrobblers      []scrobble.Scrobbler
@@ -75,7 +76,7 @@ type Controller struct {
 	resolveProxyPath ProxyPathResolver
 }
 
-func New(dbc *db.DB, scannr *scanner.Scanner, scanNonAdmin bool, musicPaths []MusicPath, podcastsPath string, cacheAudioPath string, coverCache *cache.DirCache, jukebox *jukebox.Jukebox, playlistStore *playlist.Store, scrobblers []scrobble.Scrobbler, podcasts *podcast.Podcasts, transcoder transcode.Transcoder, lastFMClient *lastfm.Client, artistInfoCache *artistinfocache.ArtistInfoCache, albumInfoCache *albuminfocache.AlbumInfoCache, tagReader tags.Reader, resolveProxyPath ProxyPathResolver) (*Controller, error) {
+func New(dbc *db.DB, scannr *scanner.Scanner, scanNonAdmin bool, musicPaths []MusicPath, podcastsPath string, cacheAudioPath string, coverCache *cache.DirCache, coverSource CoverSource, jukebox *jukebox.Jukebox, playlistStore *playlist.Store, scrobblers []scrobble.Scrobbler, podcasts *podcast.Podcasts, transcoder transcode.Transcoder, lastFMClient *lastfm.Client, artistInfoCache *artistinfocache.ArtistInfoCache, albumInfoCache *albuminfocache.AlbumInfoCache, tagReader tags.Reader, resolveProxyPath ProxyPathResolver) (*Controller, error) {
 	c := Controller{
 		ServeMux: http.NewServeMux(),
 
@@ -86,6 +87,7 @@ func New(dbc *db.DB, scannr *scanner.Scanner, scanNonAdmin bool, musicPaths []Mu
 		podcastsPath:    podcastsPath,
 		cacheAudioPath:  cacheAudioPath,
 		coverCache:      coverCache,
+		coverSource:     coverSource,
 		jukebox:         jukebox,
 		playlistStore:   playlistStore,
 		scrobblers:      scrobblers,

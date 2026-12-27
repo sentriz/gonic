@@ -53,6 +53,16 @@ cache-path                  /var/cache/gonic
 #transcode-cache-size		5000 # in Mb (0 = no limit)
 #transcode-eject-interval	1440 # in minutes (0 = never eject)
 
+# Whether to use cover files or covers embedded in audio files. Accepted options
+# are:
+#   auto: default setting, use the most specific cover: a track's own embedded
+#         cover, else the album's cover file, else the album's embedded cover
+#   prefer-file: use embedded covers only if there is no cover file
+#   prefer-tag: use cover files only if there is no embedded cover
+#   file: only use cover files
+#   tag: only use embedded covers
+#cover-source                auto
+
 # Interval (in minutes) to check for new music. Default: don't scan
 #scan-interval               0
 #scan-at-start-enabled       false
