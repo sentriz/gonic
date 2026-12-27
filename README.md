@@ -66,6 +66,7 @@ password can then be changed from the web interface
 | `GONIC_SCAN_WATCHER_ENABLED`        | `-scan-watcher-enabled`        | **optional** whether to watch file system for new music and rescan                                                                                                                                                                                                                |
 | `GONIC_SCAN_EMBEDDED_COVER_ENABLED` | `-scan-embedded-cover-enabled` | **optional** whether to scan for embedded covers in audio files (_default_ `true`)                                                                                                                                                                                                |
 | `GONIC_SCAN_NON_ADMIN_ENABLED`      | `-scan-non-admin-enabled`      | **optional** whether non-admin users can start a scan via the subsonic api. by default only admin users can                                                                                                                                                                       |
+| `GONIC_COVER_SOURCE`                | `-cover-source`                | **optional** whether to use cover files or covers embedded in audio files (_default_ `auto`) ([see more](#cover-art-source))                                                                                                                                                      |
 | `GONIC_JUKEBOX_ENABLED`             | `-jukebox-enabled`             | **optional** whether the subsonic [jukebox api](https://airsonic.github.io/docs/jukebox/) should be enabled                                                                                                                                                                       |
 | `GONIC_JUKEBOX_MPV_EXTRA_ARGS`      | `-jukebox-mpv-extra-args`      | **optional** extra command line arguments to pass to the jukebox mpv daemon                                                                                                                                                                                                       |
 | `GONIC_PODCAST_PURGE_AGE`           | `-podcast-purge-age`           | **optional** age (in days) to purge podcast episodes if not accessed                                                                                                                                                                                                              |
@@ -95,6 +96,21 @@ the available modes are:
 in every mode, a field stored with several values (such as more than one "genre" entry) is read in full. the same setting applies to the matching musicbrainz id and credit fields, like "musicbrainz_artistid" and "artists_credit". these are only paired with names when their counts match, so a joined name like "A & B" won't take on the musicbrainz id of "A".
 
 note: `,` is a special character in the environment variable parser. if you wish to use `,` for example for splitting genres, the `,` must be escaped with `\`. for example `"delim \,"`.
+
+## cover art source
+
+gonic can use cover files (eg. `cover.jpg`) and covers embedded in audio files. use `-cover-source` to choose which one it serves:
+
+| value            | album cover               | track cover                                              |
+| ---------------- | ------------------------- | -------------------------------------------------------- |
+| `auto` (default) | cover file, else embedded | track's embedded, else same as album                     |
+| `prefer-file`    | cover file, else embedded | cover file, else track's embedded, else album's embedded |
+| `prefer-tag`     | embedded, else cover file | track's embedded, else same as album                     |
+| `file`           | cover file                | cover file                                               |
+| `tag`            | embedded                  | track's embedded, else album's embedded                  |
+
+`auto` uses the most specific cover: a track's own embedded cover, else the album's cover file, else the album's embedded cover.
+for example, tracks in a folder of mixed singles keep their own covers, even if the folder has a `cover.jpg`.
 
 ## screenshots
 

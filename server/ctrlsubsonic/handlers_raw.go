@@ -41,7 +41,7 @@ const coverDefaultSize = 600
 
 func (c *Controller) ServeGetCoverArt(w http.ResponseWriter, r *http.Request) *spec.Response {
 	params := r.Context().Value(CtxParams).(params.Params)
-	id, err := params.GetID("id")
+	reqID, err := params.GetID("id")
 	if err != nil {
 		return spec.NewError(10, "please provide an `id` parameter")
 	}
@@ -49,6 +49,11 @@ func (c *Controller) ServeGetCoverArt(w http.ResponseWriter, r *http.Request) *s
 	size := params.GetOrInt("size", coverDefaultSize)
 	if size <= 0 {
 		return spec.NewError(0, "invalid size")
+	}
+
+	id, err := c.coverSource.resolve(c.dbc, reqID)
+	if err != nil {
+		return spec.NewError(70, "couldn't find cover %q: %v", reqID, err)
 	}
 
 	user := r.Context().Value(CtxUser).(*db.User)

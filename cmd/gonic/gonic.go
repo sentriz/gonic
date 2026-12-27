@@ -102,6 +102,8 @@ func main() {
 	confTranscodeCacheSize := flag.Int("transcode-cache-size", 0, "size of the transcode cache in MB (0 = no limit) (optional)")
 	confTranscodeEjectInterval := flag.Int("transcode-eject-interval", 0, "interval (in minutes) to eject transcode cache (0 = never) (optional)")
 
+	confCoverSource := ctrlsubsonic.CoverSourceAuto
+	flag.Var(&confCoverSource, "cover-source", "whether to use cover files or covers embedded in audio files (optional)")
 	confCoverCacheSize := flag.Int("cover-cache-size", 0, "size of the cover art cache in MB (0 = no limit) (optional)")
 	confCoverEjectInterval := flag.Int("cover-eject-interval", 0, "interval (in minutes) to eject cover art cache (0 = never) (optional)")
 
@@ -116,6 +118,10 @@ func main() {
 
 	if _, err := regexp.Compile(*confExcludePattern); err != nil {
 		log.Fatalf("invalid exclude pattern: %v\n", err)
+	}
+
+	if confCoverSource == ctrlsubsonic.CoverSourceTag && !*confScanEmbeddedCover {
+		log.Fatalf("cover source %q needs embedded cover scanning to be enabled", confCoverSource)
 	}
 
 	if len(confMusicPaths) == 0 {
@@ -278,7 +284,7 @@ func main() {
 		log.Panicf("error creating admin controller: %v\n", err)
 	}
 	coverCache := cache.New(cacheDirCovers, *confCoverCacheSize)
-	ctrlSubsonic, err := ctrlsubsonic.New(dbc, scannr, *confScanNonAdmin, musicPaths, *confPodcastPath, cacheDirAudio, coverCache, jukebx, playlistStore, scrobblers, podcast, transcoder, lastfmClient, artistInfoCache, albumInfoCache, tagReader, resolveProxyPath)
+	ctrlSubsonic, err := ctrlsubsonic.New(dbc, scannr, *confScanNonAdmin, musicPaths, *confPodcastPath, cacheDirAudio, coverCache, confCoverSource, jukebx, playlistStore, scrobblers, podcast, transcoder, lastfmClient, artistInfoCache, albumInfoCache, tagReader, resolveProxyPath)
 	if err != nil {
 		log.Panicf("error creating subsonic controller: %v\n", err)
 	}
