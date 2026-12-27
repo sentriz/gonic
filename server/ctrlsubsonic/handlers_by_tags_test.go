@@ -3,6 +3,11 @@ package ctrlsubsonic
 import (
 	"net/url"
 	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"go.senan.xyz/gonic/server/ctrlsubsonic/spec"
+	"go.senan.xyz/gonic/server/ctrlsubsonic/specid"
 )
 
 func TestGetArtists(t *testing.T) {
@@ -150,5 +155,33 @@ func TestGetArtistInfoTwo(t *testing.T) {
 		// includeNotPresent surfaces lastfm-similar artists that aren't in the
 		// local DB as stubs (LEFT JOIN branch of ArtistWithRolesAndAlbumCount)
 		query{url.Values{"id": {f.artistA.SID().String()}, "includeNotPresent": {"true"}}, "artist_a_incl_not_present", false},
+		query{url.Values{"id": {f.artistX.SID().String()}}, "artist_x_embedded_cover", false},
 	)
+}
+
+func TestArtistCoverFallback(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+
+	// artist-x is only credited on tracks of album-va
+	fileID, embeddedID := f.albumVA.SID(), f.trackVA0.SID()
+	for _, tc := range []struct {
+		name            string
+		cover           string
+		embeddedTrackID *int
+		expected        *specid.ID
+	}{
+		{"embedded only", "", &f.trackVA0.ID, embeddedID},
+		{"file only", "cover.jpg", nil, fileID},
+		{"file over embedded", "cover.jpg", &f.trackVA0.ID, fileID},
+		{"none", "", nil, nil},
+	} {
+		f.albumVA.Cover = tc.cover
+		f.albumVA.EmbeddedCoverTrackID = tc.embeddedTrackID
+		require.NoError(t, f.dbc.Save(&f.albumVA).Error, tc.name)
+
+		var artist spec.ArtistRow
+		require.NoError(t, f.dbc.Scopes(spec.ArtistWithRoles).Find(&artist, "artists.id=?", f.artistX.ID).Error, tc.name)
+		require.Equal(t, tc.expected, artist.GetCoverID(), tc.name)
+	}
 }

@@ -7,6 +7,7 @@ import (
 	"github.com/jinzhu/gorm"
 
 	"go.senan.xyz/gonic/db"
+	"go.senan.xyz/gonic/server/ctrlsubsonic/specid"
 )
 
 // Warm avoids a gorm v1 race that can poison the ModelStruct cache for these
@@ -24,7 +25,7 @@ type ArtistRow struct {
 	AlbumCount    int
 	Roles         string
 	AverageRating float64
-	CoverAlbumID  int
+	CoverID       string
 }
 
 func (ArtistRow) TableName() string { return "artists" }
@@ -34,6 +35,14 @@ func (a *ArtistRow) GetRoles() []string {
 		return nil
 	}
 	return strings.Split(a.Roles, ",")
+}
+
+func (a *ArtistRow) GetCoverID() *specid.ID {
+	id, err := specid.New(a.CoverID)
+	if err != nil {
+		return nil
+	}
+	return &id
 }
 
 const artistAverageRatingColumn = `(SELECT cast(coalesce(avg(rating), 0)*100 AS INT)/100.0 FROM artist_ratings WHERE artist_id=artists.id) average_rating`
@@ -46,16 +55,20 @@ const artistRolesColumn = `(
 	)
 ) roles`
 
-// cover_album_id is a fallback cover for artists with no lastfm image: prefer their most recent
+// albumCoverIDExpr prefers the cover file over the embedded cover, like the album constructors.
+// It's NULL if the album has neither
+const albumCoverIDExpr = `CASE WHEN albums.cover<>'' THEN 'al-' || albums.id ELSE 'tr-' || albums.embedded_cover_track_id END`
+
+// cover_id is a fallback cover for artists with no lastfm image: prefer their most recent
 // album-artist album that has a cover, else any album they're credited on. the album-artist arm
 // short-circuits the coalesce so it stays cheap for the (album-artist only) browse lists
-const artistCoverAlbumIDColumn = `coalesce(
-	(SELECT albums.id FROM albums
+const artistCoverIDColumn = `coalesce(
+	(SELECT ` + albumCoverIDExpr + ` FROM albums
 		JOIN album_credits ON album_credits.album_id=albums.id
-		WHERE album_credits.artist_id=artists.id AND album_credits.role='albumartist' AND albums.cover<>''
+		WHERE album_credits.artist_id=artists.id AND album_credits.role='albumartist' AND ` + albumCoverIDExpr + ` IS NOT NULL
 		ORDER BY albums.tag_year DESC, albums.id
 		LIMIT 1),
-	(SELECT albums.id FROM albums WHERE albums.cover<>'' AND albums.id IN (
+	(SELECT ` + albumCoverIDExpr + ` FROM albums WHERE ` + albumCoverIDExpr + ` IS NOT NULL AND albums.id IN (
 		SELECT album_id FROM album_credits WHERE artist_id=artists.id
 		UNION
 		SELECT tracks.album_id FROM track_credits
@@ -64,15 +77,15 @@ const artistCoverAlbumIDColumn = `coalesce(
 	)
 	ORDER BY albums.tag_year DESC, albums.id
 	LIMIT 1)
-) cover_album_id`
+) cover_id`
 
 func ArtistWithRoles(q *gorm.DB) *gorm.DB {
-	return q.Select([]string{"artists.*", artistAverageRatingColumn, artistRolesColumn, artistCoverAlbumIDColumn})
+	return q.Select([]string{"artists.*", artistAverageRatingColumn, artistRolesColumn, artistCoverIDColumn})
 }
 
 func ArtistWithRolesAndAlbumCount(q *gorm.DB) *gorm.DB {
 	return q.
-		Select([]string{"artists.*", "count(album_credits.album_id) album_count", artistAverageRatingColumn, artistRolesColumn, artistCoverAlbumIDColumn}).
+		Select([]string{"artists.*", "count(album_credits.album_id) album_count", artistAverageRatingColumn, artistRolesColumn, artistCoverIDColumn}).
 		Group("artists.id")
 }
 

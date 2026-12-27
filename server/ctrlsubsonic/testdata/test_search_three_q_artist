@@ -25,6 +25,7 @@
         {
           "id": "ar-17",
           "name": "artist-b",
+          "coverArt": "tr-11",
           "albumCount": 3,
           "musicBrainzId": "",
           "disambiguation": "",
@@ -47,6 +48,7 @@
         {
           "id": "ar-19",
           "name": "Various Artists",
+          "coverArt": "tr-11",
           "albumCount": 1,
           "musicBrainzId": "",
           "disambiguation": "",
