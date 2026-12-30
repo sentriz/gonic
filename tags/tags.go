@@ -38,16 +38,16 @@ type Properties struct {
 var (
 	Artist = &Spec{
 		Sources: []Source{
-			{Multi: true, Key: normtag.Artists, KeyCredit: normtag.ArtistsCredit, KeyMusicBrainzID: normtag.MusicBrainzArtistID},
-			{Key: normtag.Artist, KeyCredit: normtag.ArtistCredit, KeyMusicBrainzID: normtag.MusicBrainzArtistID},
+			{Multi: true, Key: normtag.Artists, KeyCredit: normtag.ArtistsCredit, KeyMusicBrainzID: normtag.MusicBrainzArtistID, KeySortName: "ARTISTSORT"},
+			{Key: normtag.Artist, KeyCredit: normtag.ArtistCredit, KeyMusicBrainzID: normtag.MusicBrainzArtistID, KeySortName: "ARTISTSORT"},
 		},
 		Fallback: "Unknown Artist",
 	}
 	AlbumArtist = &Spec{
 		Sources: []Source{
-			{Multi: true, Key: normtag.AlbumArtists, KeyCredit: normtag.AlbumArtistsCredit, KeyMusicBrainzID: normtag.MusicBrainzAlbumArtistID},
-			{Key: normtag.AlbumArtist, KeyCredit: normtag.AlbumArtistCredit, KeyMusicBrainzID: normtag.MusicBrainzAlbumArtistID},
-			{Key: normtag.Artist, KeyCredit: normtag.ArtistCredit, KeyMusicBrainzID: normtag.MusicBrainzArtistID},
+			{Multi: true, Key: normtag.AlbumArtists, KeyCredit: normtag.AlbumArtistsCredit, KeyMusicBrainzID: normtag.MusicBrainzAlbumArtistID, KeySortName: "ALBUMARTISTSORT"},
+			{Key: normtag.AlbumArtist, KeyCredit: normtag.AlbumArtistCredit, KeyMusicBrainzID: normtag.MusicBrainzAlbumArtistID, KeySortName: "ALBUMARTISTSORT"},
+			{Key: normtag.Artist, KeyCredit: normtag.ArtistCredit, KeyMusicBrainzID: normtag.MusicBrainzArtistID, KeySortName: "ARTISTSORT"},
 		},
 		Fallback: "Unknown Artist",
 	}
@@ -121,7 +121,7 @@ type Spec struct {
 
 type Source struct {
 	Multi                            bool
-	Key, KeyCredit, KeyMusicBrainzID string
+	Key, KeyCredit, KeyMusicBrainzID, KeySortName string
 }
 
 type MultiValueMode uint8
@@ -144,13 +144,15 @@ func ReadValues(t Tags, spec *Spec, setting MultiValueSetting) []string {
 
 type Credited struct {
 	Value, ValueCredit string
-	MusicBrainzID      string
+	MusicBrainzID     string
+	SortName          string
 }
 
 func ReadCredits(t Tags, spec *Spec, setting MultiValueSetting) []Credited {
 	source, values := read(t, spec, setting)
 	credits := readKey(t, source.KeyCredit, setting)
 	musicBrainzIDs := readKey(t, source.KeyMusicBrainzID, setting)
+	sortNames := readKey(t, source.KeySortName, setting)
 
 	out := make([]Credited, 0, len(values))
 	for i, v := range values {
@@ -163,6 +165,9 @@ func ReadCredits(t Tags, spec *Spec, setting MultiValueSetting) []Credited {
 		}
 		if len(musicBrainzIDs) == len(values) {
 			e.MusicBrainzID = MusicBrainzID(musicBrainzIDs[i])
+		}
+		if len(sortNames) == len(values) && sortNames[i] != v {
+			e.SortName = sortNames[i]
 		}
 		out = append(out, e)
 	}
