@@ -524,7 +524,7 @@ func (s *Scanner) populateTrackAndArtists(tx *db.DB, st *State, first bool, albu
 
 		var albumArtists []artistRef
 		for _, e := range albumArtistEntries {
-			artist, err := populateArtist(tx, e.Value, cmp.Or(e.MusicBrainzID, artistMusicBrainzID[e.Value]))
+			artist, err := populateArtist(tx, e.Value, cmp.Or(e.MusicBrainzID, artistMusicBrainzID[e.Value]), e.SortName)
 			if err != nil {
 				return fmt.Errorf("populate album artist: %w", err)
 			}
@@ -574,7 +574,7 @@ func (s *Scanner) populateTrackAndArtists(tx *db.DB, st *State, first bool, albu
 
 	var trackArtists []artistRef
 	for _, e := range trackArtistEntries {
-		artist, err := populateArtist(tx, e.Value, cmp.Or(e.MusicBrainzID, artistMusicBrainzID[e.Value]))
+		artist, err := populateArtist(tx, e.Value, cmp.Or(e.MusicBrainzID, artistMusicBrainzID[e.Value]), e.SortName)
 		if err != nil {
 			return fmt.Errorf("populate track artist: %w", err)
 		}
@@ -587,7 +587,7 @@ func (s *Scanner) populateTrackAndArtists(tx *db.DB, st *State, first bool, albu
 	var contributorRows [][]any
 	for ci, r := range trackContributorRoles {
 		for _, e := range contributorEntries[ci] {
-			artist, err := populateArtist(tx, e.Value, cmp.Or(e.MusicBrainzID, artistMusicBrainzID[e.Value]))
+			artist, err := populateArtist(tx, e.Value, cmp.Or(e.MusicBrainzID, artistMusicBrainzID[e.Value]), e.SortName)
 			if err != nil {
 				return fmt.Errorf("populate contributor artist: %w", err)
 			}
@@ -731,7 +731,21 @@ func populateTrack(tx *db.DB, scanEmbeddedCover bool, album *db.Album, track *db
 	return nil
 }
 
-func populateArtist(tx *db.DB, artistName, musicBrainzID string) (*db.Artist, error) {
+func populateArtist(tx *db.DB, artistName, musicBrainzID, sortName string) (*db.Artist, error) {
+	artist, err := findOrCreateArtist(tx, artistName, musicBrainzID)
+	if err != nil {
+		return nil, err
+	}
+	if sortName != "" && artist.SortName != sortName {
+		if err := tx.Model(artist).Update("sort_name", sortName).Error; err != nil {
+			return nil, err
+		}
+		artist.SortName = sortName
+	}
+	return artist, nil
+}
+
+func findOrCreateArtist(tx *db.DB, artistName, musicBrainzID string) (*db.Artist, error) {
 	nameUDec := decoded(artistName)
 
 	if musicBrainzID == "" {
