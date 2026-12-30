@@ -151,8 +151,9 @@ type Albums struct {
 }
 
 type ArtistRef struct {
-	ID   *specid.ID `xml:"id,attr" json:"id"`
-	Name string     `xml:"name,attr" json:"name"`
+	ID       *specid.ID `xml:"id,attr" json:"id"`
+	Name     string     `xml:"name,attr" json:"name"`
+	SortName string     `xml:"sortName,attr,omitempty" json:"sortName,omitempty"`
 }
 
 type GenreRef struct {
@@ -298,8 +299,9 @@ type Artists struct {
 }
 
 type Artist struct {
-	ID             *specid.ID `xml:"id,attr,omitempty"           json:"id"`
-	Name           string     `xml:"name,attr"                   json:"name"`
+	ID             *specid.ID `xml:"id,attr,omitempty" json:"id"`
+	Name           string     `xml:"name,attr" json:"name"`
+	SortName       string     `xml:"sortName,attr,omitempty" json:"sortName,omitempty"`
 	CoverID        *specid.ID `xml:"coverArt,attr,omitempty"     json:"coverArt,omitempty"`
 	AlbumCount     int        `xml:"albumCount,attr"             json:"albumCount"`
 	MusicBrainzID  string     `xml:"musicBrainzId,attr"          json:"musicBrainzId"`
