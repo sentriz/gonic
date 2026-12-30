@@ -91,6 +91,7 @@ func NewAlbumByTags(a *AlbumRow, credits []*db.AlbumCredit) *Album {
 		ret.Artists = append(ret.Artists, &ArtistRef{
 			ID:   c.Artist.SID(),
 			Name: cmp.Or(c.CreditedAs, c.Artist.Name),
+			SortName: c.Artist.SortName,
 		})
 	}
 	if len(a.Genres) > 0 {
@@ -188,7 +189,8 @@ func NewTrackByTags(client string, t *TrackRow, album *db.Album) *TrackChild {
 		if c.Artist == nil {
 			continue
 		}
-		ret.Artists = append(ret.Artists, &ArtistRef{ID: c.Artist.SID(), Name: cmp.Or(c.CreditedAs, c.Artist.Name)})
+		ret.Artists = append(ret.Artists, &ArtistRef{ID: c.Artist.SID(), Name: cmp.Or(c.CreditedAs, c.Artist.Name),
+			SortName: c.Artist.SortName})
 	}
 	if len(t.Genres) > 0 {
 		ret.Genre = t.Genres[0].Name
@@ -203,7 +205,8 @@ func NewTrackByTags(client string, t *TrackRow, album *db.Album) *TrackChild {
 		if c.Artist == nil {
 			continue
 		}
-		ret.AlbumArtists = append(ret.AlbumArtists, &ArtistRef{ID: c.Artist.SID(), Name: cmp.Or(c.CreditedAs, c.Artist.Name)})
+		ret.AlbumArtists = append(ret.AlbumArtists, &ArtistRef{ID: c.Artist.SID(), Name: cmp.Or(c.CreditedAs, c.Artist.Name),
+			SortName: c.Artist.SortName})
 	}
 
 	// DSub treats nested <artist> elements as top-level artists, so the <artist> inside
@@ -231,7 +234,8 @@ func NewTrackByTags(client string, t *TrackRow, album *db.Album) *TrackChild {
 			}
 			ret.Contributors = append(ret.Contributors, &Contributor{
 				Role:   c.Role,
-				Artist: &ArtistRef{ID: c.Artist.SID(), Name: cmp.Or(c.CreditedAs, c.Artist.Name)},
+				Artist: &ArtistRef{ID: c.Artist.SID(), Name: cmp.Or(c.CreditedAs, c.Artist.Name),
+			SortName: c.Artist.SortName},
 			})
 		}
 	}
@@ -255,6 +259,7 @@ func NewArtistByTags(a *ArtistRow) *Artist {
 	r := &Artist{
 		ID:            a.SID(),
 		Name:          a.Name,
+		SortName:      a.SortName,
 		AlbumCount:    a.AlbumCount,
 		MusicBrainzID: a.MusicBrainzID,
 		Roles:         roles,
