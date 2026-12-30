@@ -442,6 +442,35 @@ func TestArtistMusicBrainzID(t *testing.T) {
 	})
 }
 
+func TestArtistSortName(t *testing.T) {
+	t.Parallel()
+	m := mockfs.New(t)
+	setTrack := func(sortName string) {
+		m.SetTrack("the-police/album/track.flac", func(info *mockfs.TagInfo) {
+			normtag.Set(info.Tags, normtag.Artist, "The Police")
+			normtag.Set(info.Tags, normtag.AlbumArtist, "The Police")
+			normtag.Set(info.Tags, normtag.Album, "album")
+			normtag.Set(info.Tags, normtag.Title, "track")
+			if sortName != "" {
+				normtag.Set(info.Tags, "ARTISTSORT", sortName)
+				normtag.Set(info.Tags, "ALBUMARTISTSORT", sortName)
+			}
+		})
+	}
+	setTrack("")
+	m.ScanAndClean()
+	var artist db.Artist
+	require.NoError(t, m.DB().Where("name=?", "The Police").First(&artist).Error)
+	assert.Empty(t, artist.SortName)
+	assert.Equal(t, "The Police", artist.IndexName())
+
+	setTrack("Police, The")
+	m.ScanAndClean()
+	require.NoError(t, m.DB().Where("name=?", "The Police").First(&artist).Error)
+	assert.Equal(t, "Police, The", artist.SortName)
+	assert.Equal(t, "Police, The", artist.IndexName())
+}
+
 func TestGenres(t *testing.T) {
 	t.Parallel()
 	m := mockfs.New(t)
