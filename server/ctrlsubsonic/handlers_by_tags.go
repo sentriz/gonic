@@ -29,7 +29,7 @@ func (c *Controller) ServeGetArtists(r *http.Request) *spec.Response {
 	q := c.dbc.
 		Scopes(spec.LoadArtistByTags(user.ID)).
 		Joins("CROSS JOIN album_credits ON album_credits.artist_id=artists.id AND album_credits.role=?", db.RoleAlbumArtist).
-		Order("artists.name COLLATE NOCASE")
+		Order("COALESCE(NULLIF(artists.sort_name, ''), artists.name) COLLATE NOCASE")
 	if m := getMusicFolder(c.musicPaths, params); m != "" {
 		q = q.
 			Joins("CROSS JOIN albums ON albums.id=album_credits.album_id").
@@ -235,7 +235,7 @@ func (c *Controller) ServeSearchThree(r *http.Request) *spec.Response {
 		q = q.Where(0)
 	case isAll:
 	default:
-		q = q.Where(`name LIKE ? OR name_u_dec LIKE ?`, fuzzy, fuzzy)
+		q = q.Where(`name LIKE ? OR name_u_dec LIKE ? OR sort_name LIKE ?`, fuzzy, fuzzy, fuzzy)
 	}
 	// Keep artists outermost so SQLite can filter and page before visiting all album credits.
 	q = q.
@@ -286,8 +286,8 @@ func (c *Controller) ServeSearchThree(r *http.Request) *spec.Response {
 			JOIN artists ON artists.id=track_credits.artist_id
 			LEFT JOIN album_credits ON album_credits.album_id=tracks.album_id AND album_credits.artist_id=artists.id AND album_credits.role=?
 			WHERE track_credits.track_id=tracks.id AND track_credits.role=? AND album_credits.artist_id IS NULL
-				AND (artists.name LIKE ? OR artists.name_u_dec LIKE ?)
-		)`, fuzzy, fuzzy, db.RoleAlbumArtist, db.RoleArtist, fuzzy, fuzzy)
+				AND (artists.name LIKE ? OR artists.name_u_dec LIKE ? OR artists.sort_name LIKE ?)
+		)`, fuzzy, fuzzy, db.RoleAlbumArtist, db.RoleArtist, fuzzy, fuzzy, fuzzy)
 	}
 	q = q.Offset(params.GetOrInt("songOffset", 0)).
 		Limit(params.GetOrInt("songCount", 20))

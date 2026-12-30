@@ -109,6 +109,7 @@ func (db *DB) Migrate(ctx MigrationContext) error {
 		construct(ctx, "202610081200", migrateClearNegativeAudioProperties),
 		construct(ctx, "202610221200", migrateAddAudioProperties),
 		construct(ctx, "202612051200", migrateClearInvalidMusicBrainzIDs),
+		construct(ctx, "202612301200", migrateAddArtistSortName),
 	}
 
 	return gormigrate.
@@ -1089,6 +1090,10 @@ func migrateAlbumInfoMusicBrainzDisambiguation(tx *gorm.DB, _ MigrationContext) 
 
 func migrateTrackComposer(tx *gorm.DB, _ MigrationContext) error {
 	return tx.AutoMigrate(Track{}).Error
+}
+
+func migrateAddArtistSortName(tx *gorm.DB, _ MigrationContext) error {
+	return tx.AutoMigrate(Artist{}).Error
 }
 
 func migrateAddPodcastEpisodeGUID(tx *gorm.DB, _ MigrationContext) error {

@@ -1,8 +1,12 @@
 package ctrlsubsonic
 
 import (
+	"encoding/json"
 	"net/url"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestGetArtists(t *testing.T) {
@@ -97,6 +101,28 @@ func TestSearchThree(t *testing.T) {
 		query{url.Values{"query": {"artist-b"}, "musicFolderId": {"0"}}, "q_track_and_album_artist_folder_0", false},
 		query{url.Values{"query": {"artist-b"}, "musicFolderId": {"1"}}, "q_track_and_album_artist_folder_1", false},
 	)
+}
+
+func TestSearchThreeByArtistSortName(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	require.NoError(t, f.dbc.Model(&f.artistB).Update("sort_name", "zebra-sort").Error)
+	body := f.query(t, f.contr.ServeSearchThree, f.admin, url.Values{"query": {"zebra"}})
+	var result struct {
+		SubsonicResponse struct {
+			SearchResult3 struct {
+				Artist []struct {
+					Name     string `json:"name"`
+					SortName string `json:"sortName"`
+				} `json:"artist"`
+			} `json:"searchResult3"`
+		} `json:"subsonic-response"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(body), &result))
+	artists := result.SubsonicResponse.SearchResult3.Artist
+	require.Len(t, artists, 1)
+	assert.Equal(t, "artist-b", artists[0].Name)
+	assert.Equal(t, "zebra-sort", artists[0].SortName)
 }
 
 func TestGetStarredTwo(t *testing.T) {

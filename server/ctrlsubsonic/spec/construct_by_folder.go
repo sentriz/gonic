@@ -216,7 +216,7 @@ func NewTCTrackByFolder(t *TrackRow, parent *db.Album) *TrackChild {
 		if c.Artist == nil {
 			continue
 		}
-		trCh.Artists = append(trCh.Artists, &ArtistRef{ID: c.Artist.SID(), Name: cmp.Or(c.CreditedAs, c.Artist.Name)})
+		trCh.Artists = append(trCh.Artists, &ArtistRef{ID: c.Artist.SID(), Name: cmp.Or(c.CreditedAs, c.Artist.Name), SortName: c.Artist.SortName})
 	}
 	if t.ReplayGainTrackGain != 0 || t.ReplayGainAlbumGain != 0 {
 		trCh.ReplayGain = &ReplayGain{
