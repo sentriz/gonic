@@ -107,6 +107,30 @@ func TestReadCredits(t *testing.T) {
 			[]Credited{{Value: "Various Artists"}},
 		},
 		{
+			"artist sort name paired", Artist, none,
+			Tags{normtag.Artist: {"The Police"}, "ARTISTSORT": {"Police, The"}},
+			[]Credited{{Value: "The Police", SortName: "Police, The"}},
+		}, {
+			"artist sort names paired for multi", Artist, multi,
+			Tags{normtag.Artists: {"A", "B"}, "ARTISTSORT": {"A-sort", "B-sort"}},
+			[]Credited{{Value: "A", SortName: "A-sort"}, {Value: "B", SortName: "B-sort"}},
+		}, {
+			"album artist sort name paired", AlbumArtist, none,
+			Tags{normtag.AlbumArtist: {"The Police"}, "ALBUMARTISTSORT": {"Police, The"}, "ARTISTSORT": {"Wrong"}},
+			[]Credited{{Value: "The Police", SortName: "Police, The"}},
+		}, {
+			"album artist sort falls back to track artist sort", AlbumArtist, none,
+			Tags{normtag.Artist: {"The Police"}, "ARTISTSORT": {"Police, The"}},
+			[]Credited{{Value: "The Police", SortName: "Police, The"}},
+		}, {
+			"artist sort name count mismatch not paired", Artist, multi,
+			Tags{normtag.Artists: {"A", "B", "C"}, "ARTISTSORT": {"A-sort", "B-sort"}},
+			[]Credited{{Value: "A"}, {Value: "B"}, {Value: "C"}},
+		}, {
+			"artist sort name equal to value dropped", Artist, none,
+			Tags{normtag.Artist: {"A"}, "ARTISTSORT": {"A"}},
+			[]Credited{{Value: "A"}},
+		}, {
 			"album artist falls back to track artist with mbid", AlbumArtist, none,
 			Tags{normtag.Artist: {"A"}, normtag.MusicBrainzArtistID: {idA}},
 			[]Credited{{Value: "A", MusicBrainzID: idA}},
