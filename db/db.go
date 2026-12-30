@@ -234,6 +234,7 @@ type Artist struct {
 	ID            int    `gorm:"primary_key"`
 	Name          string `gorm:"not null; index"`
 	NameUDec      string `sql:"default: null"`
+	SortName      string `sql:"default: null"`
 	MusicBrainzID string `sql:"default: ''" gorm:"not null"`
 	ArtistStar    *ArtistStar
 	ArtistRating  *ArtistRating
@@ -245,6 +246,9 @@ func (a *Artist) SID() *specid.ID {
 }
 
 func (a *Artist) IndexName() string {
+	if len(a.SortName) > 0 {
+		return a.SortName
+	}
 	if len(a.NameUDec) > 0 {
 		return a.NameUDec
 	}
