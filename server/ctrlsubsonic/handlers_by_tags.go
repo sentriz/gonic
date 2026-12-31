@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jinzhu/gorm"
@@ -281,13 +282,25 @@ func (c *Controller) ServeSearchThree(r *http.Request) *spec.Response {
 		q = q.Where(`tracks.tag_brainz_id = ?`, query)
 	case isAll:
 	default:
-		q = q.Where(`tracks.tag_title LIKE ? OR tracks.tag_title_u_dec LIKE ? OR EXISTS (
+		where := `tracks.tag_title LIKE ? OR tracks.tag_title_u_dec LIKE ? OR EXISTS (
 			SELECT 1 FROM track_credits
 			JOIN artists ON artists.id=track_credits.artist_id
 			LEFT JOIN album_credits ON album_credits.album_id=tracks.album_id AND album_credits.artist_id=artists.id AND album_credits.role=?
 			WHERE track_credits.track_id=tracks.id AND track_credits.role=? AND album_credits.artist_id IS NULL
 				AND (artists.name LIKE ? OR artists.name_u_dec LIKE ?)
-		)`, fuzzy, fuzzy, db.RoleAlbumArtist, db.RoleArtist, fuzzy, fuzzy)
+		)`
+		args := []any{fuzzy, fuzzy, db.RoleAlbumArtist, db.RoleArtist, fuzzy, fuzzy}
+		// also match combined track + artist queries, as sent by
+		// ListenBrainz ("The Bog Body Viagra Boys"): neither field alone
+		// contains the whole query, so try every split of the query into
+		// a title part and an artist part, in either order. requiring
+		// both fields to match keeps artist-only searches from returning
+		// every song by an album artist, as above
+		if combined, combinedArgs := combinedTrackArtistWhere(query); combined != "" {
+			where += " OR " + combined
+			args = append(args, combinedArgs...)
+		}
+		q = q.Where(where, args...)
 	}
 	q = q.Offset(params.GetOrInt("songOffset", 0)).
 		Limit(params.GetOrInt("songCount", 20))
@@ -312,6 +325,34 @@ func (c *Controller) ServeSearchThree(r *http.Request) *spec.Response {
 	sub := spec.NewResponse()
 	sub.SearchResultThree = results
 	return sub
+}
+
+// combinedTrackArtistWhere builds a condition matching a multi-word
+// search query split between a track's title and a credited artist's
+// name. it returns "" for single-word queries.
+func combinedTrackArtistWhere(query string) (string, []any) {
+	words := strings.Fields(strings.ToLower(strings.TrimSuffix(query, "*")))
+	if len(words) < 2 {
+		return "", nil
+	}
+	var splits []string
+	args := []any{db.RoleArtist}
+	for k := 1; k < len(words); k++ {
+		first := "%" + strings.Join(words[:k], "%") + "%"
+		rest := "%" + strings.Join(words[k:], "%") + "%"
+		splits = append(splits, `((tracks.tag_title LIKE ? OR tracks.tag_title_u_dec LIKE ?)
+				AND (artists.name LIKE ? OR artists.name_u_dec LIKE ?))
+			OR ((artists.name LIKE ? OR artists.name_u_dec LIKE ?)
+				AND (tracks.tag_title LIKE ? OR tracks.tag_title_u_dec LIKE ?))`)
+		args = append(args, first, first, rest, rest, first, first, rest, rest)
+	}
+	where := `EXISTS (
+		SELECT 1 FROM track_credits
+		JOIN artists ON artists.id=track_credits.artist_id
+		WHERE track_credits.track_id=tracks.id AND track_credits.role=?
+			AND (` + strings.Join(splits, " OR ") + `)
+	)`
+	return where, args
 }
 
 func (c *Controller) ServeGetArtistInfoTwo(r *http.Request) *spec.Response {

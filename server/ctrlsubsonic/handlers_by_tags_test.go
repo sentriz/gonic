@@ -96,6 +96,9 @@ func TestSearchThree(t *testing.T) {
 		query{url.Values{"query": {"artist-b"}}, "q_track_and_album_artist", false},
 		query{url.Values{"query": {"artist-b"}, "musicFolderId": {"0"}}, "q_track_and_album_artist_folder_0", false},
 		query{url.Values{"query": {"artist-b"}, "musicFolderId": {"1"}}, "q_track_and_album_artist_folder_1", false},
+		// combined track + artist query, as sent by ListenBrainz: the
+		// album artist is credited, so only the combined match finds it
+		query{url.Values{"query": {"track-ba artist-b"}}, "q_track_plus_artist", false},
 	)
 }
 
